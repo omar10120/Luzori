@@ -134,9 +134,9 @@
                                                     @endphp
                                                     @foreach ($products as $product)
                                                         <div>
-                                                            {{ $product->product->name }}
+                                                            {{ $product->product?->name }}
                                                             <br>
-                                                            {{ $product->product->price }}
+                                                            {{ $product->product?->price }}
                                                         </div>
                                                         @if (!$loop->last)
                                                             <hr style="margin-top:5px;margin-bottom:5px;">
@@ -414,9 +414,9 @@
                                                         @endphp
                                                         @foreach ($products as $product)
                                                             <div>
-                                                                {{ $product->product->name }}
+                                                                {{ $product->product?->name }}
                                                                 <br>
-                                                                {{ $product->product->price }}
+                                                                {{ $product->product?->price }}
                                                             </div>
                                                             @if (!$loop->last)
                                                                 <hr style="margin-top:5px;margin-bottom:5px;">
@@ -685,9 +685,9 @@
                                                     @endphp
                                                     @foreach ($products as $product)
                                                         <div>
-                                                            {{ $product->product->name }}
+                                                            {{ $product->product?->name }}
                                                             <br>
-                                                            {{ $product->product->price }}
+                                                            {{ $product->product?->price }}
                                                         </div>
                                                         @if (!$loop->last)
                                                             <hr style="margin-top:5px;margin-bottom:5px;">
