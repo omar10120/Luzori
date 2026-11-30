@@ -101,7 +101,7 @@ html, body, table, th, td, tr, button, input, select, textarea, label, div, span
                             <div class="row mb-3">
                                 <div class="col-md-12">
                                     <label for="tip" class="form-label">
-                                        {{ __('field.tip') }} ({{ __('field.between_0_800') }})
+                                        {{ __('field.tip') }} ({{ __('field.between_0_200') }})
                                     </label>
                                     <input type="number" class="form-control" id="tip" name="tip" 
                                         value="{{ $cart['tip'] ?? 0 }}" min="0" max="800" step="0.01">
