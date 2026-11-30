@@ -1078,8 +1078,8 @@
                                        
                                         <div class="col-md-12 mb-2">
                                             <div class="mb-1">
-                                                <label for="product-worker" class="form-label">{{ __('field.worker') }}</label>
-                                                <select class="select2 form-control" name="worker_id" id="product-worker">
+                                            <label for="product-worker" class="form-label">{{ __('field.worker') }} <span class="text-danger">*</span></label>
+                                                <select class="select2 form-control" name="worker_id" id="product-worker" required>
                                                     <option value="">{{ __('field.select_worker') }}</option>
                                                     @foreach ($workers as $worker)
                                                         <option value="{{ $worker->id }}">{{ $worker->name }} - {{ $worker->phone }} {{ $worker->is_center_user ? '('. ($centerUser->name ?? '') .' - reception)' : '' }} </option>
@@ -3320,12 +3320,28 @@
                 const comment = $('#product-comment').val();
                 const $paymentTypeField = $('#product-payment_type');
 
+
                 // Validation
                 if (!selectedProducts || selectedProducts.length === 0) {
                     if (typeof toastr !== 'undefined') {
                         toastr.error('{{ __('field.please_select_product') }}');
                     }
                     return;
+                }
+
+                if (!selectedProducts || selectedProducts.length === 0) {
+                    toastr.error('{{ __('field.please_select_product') }}');
+                    return;
+                }
+
+                            // ✅ NEW: Require worker selection
+                if (!workerId) {
+                    toastr.error('{{ __('field.worker') }} is required.');
+                    $('#product-worker').next('.select2-container').find('.select2-selection').css('border-color', '#dc3545');
+                    $('#product-worker').select2('open');
+                    return;
+                } else {
+                    $('#product-worker').next('.select2-container').find('.select2-selection').css('border-color', '#e5ddd2');
                 }
 
 
