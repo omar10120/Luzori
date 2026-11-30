@@ -364,22 +364,39 @@ class SalesService
             }
 
             // Process user_wallet items (assign existing wallet to user)
-            foreach ($userWalletItems as $item) {
-                $userWallet = $this->createUserWalletFromCartItem($item, $branchId);
-                
-                // Create SaleItem for UserWallet
-                SaleItem::create([
-                    'sale_id' => $sale->id,
-                    'item_type' => 'user_wallet',
-                    'itemable_id' => $userWallet->id,
-                    'itemable_type' => 'App\Models\UserWallet',
-                    'quantity' => 1,
-                    'price' => $item['invoiced_amount'] ?? ($item['amount'] ?? 0),
-                    'subtotal' => $item['invoiced_amount'] ?? ($item['amount'] ?? 0),
-                ]);
-            }
-
-            DB::commit();
+                      // Process user_wallet items (assign existing wallet to user)
+                      foreach ($userWalletItems as $item) {
+                        $userWallet = $this->createUserWalletFromCartItem($item, $branchId);
+                        
+                        // Create SaleItem for UserWallet
+                        SaleItem::create([
+                            'sale_id' => $sale->id,
+                            'item_type' => 'user_wallet',
+                            'itemable_id' => $userWallet->id,
+                            'itemable_type' => 'App\Models\UserWallet',
+                            'quantity' => 1,
+                            'price' => $item['invoiced_amount'] ?? ($item['amount'] ?? 0),
+                            'subtotal' => $item['invoiced_amount'] ?? ($item['amount'] ?? 0),
+                        ]);
+                    }
+        
+                    // ✅ ADD THIS BLOCK RIGHT HERE ✅
+                    // If the sale has a tip but no worker_id, find the worker who received the tip in the booking details
+                    if (empty($sale->worker_id) && $sale->tip > 0) {
+                        $tipWorkerId = \App\Models\BookingDetail::whereHas('booking', function ($q) use ($sale) {
+                                $q->where('sale_id', $sale->id);
+                            })
+                            ->where('tip', '>', 0)
+                            ->whereNotNull('worker_id')
+                            ->value('worker_id');
+        
+                        if ($tipWorkerId) {
+                            $sale->update(['worker_id' => $tipWorkerId]);
+                        }
+                    }
+                    // ✅ END OF ADDED BLOCK ✅
+        
+                    DB::commit();
 
             $sale->load(['client', 'branch.translation']);
             
