@@ -187,10 +187,10 @@
 
                             <div class="mb-3">
                                 <label for="worker_id" class="lz-field-label">
-                                    {{ __('field.worker') }}
-                                    <small class="text-muted fw-normal">({{ __('field.optional') }} - {{ __('field.tip_will_be_for_this_worker') }})</small>
+                                    {{ __('field.worker') }} <span class="text-danger">*</span>
                                 </label>
-                                <select class="select2 form-control" id="worker_id" name="worker_id">
+                                <!-- Added 'required' here -->
+                                <select class="select2 form-control" id="worker_id" name="worker_id" required>
                                     <option value="">{{ __('field.Choose Worker') }}</option>
                                     @foreach ($workers as $worker)
                                         <option value="{{ $worker->id }}" @selected((int) $preferredWorkerId === (int) $worker->id)>
@@ -296,13 +296,30 @@
             $('#tip').on('input', calculateTotals);
             calculateTotals();
 
-            $('#saveTipBtn').on('click', function() {
+            $('#saveTipBtn').on('click', function(e) {
+                e.preventDefault();
+                
                 const tip = parseFloat($('#tip').val()) || 0;
                 if (tip <= 0) {
                     if (typeof toastr !== 'undefined') {
                         toastr.error(@json(__('field.tip_required')));
                     }
                     return;
+                }
+
+                // ✅ STRICT VALIDATION: Check if worker is selected
+                const workerId = $('#worker_id').val();
+                if (!workerId || workerId === '') {
+                    if (typeof toastr !== 'undefined') {
+                        toastr.error('{{ __("field.worker") }} is required when adding a tip.');
+                    }
+                    // Turn Select2 border red to show error
+                    $('#worker_id').next('.select2-container').find('.select2-selection').css('border-color', '#dc3545');
+                    $('#worker_id').select2('open');
+                    return;
+                } else {
+                    // Reset border
+                    $('#worker_id').next('.select2-container').find('.select2-selection').css('border-color', '#e5ddd2');
                 }
 
                 const $btn = $(this);
@@ -314,7 +331,7 @@
                     type: 'POST',
                     data: {
                         _token: '{{ csrf_token() }}',
-                        worker_id: $('#worker_id').val() || null,
+                        worker_id: workerId, // Send the validated ID
                         tip: tip
                     },
                     success: function(response) {

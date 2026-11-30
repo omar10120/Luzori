@@ -1,40 +1,14 @@
 <style>
-    
-
 @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@200..1000&family=Montserrat:ital,wght@0,100..900;1,100..900&family=Tajawal:wght@200;300;400;500;700;800;900&display=swap');
 
 :root {
     --app-font: 'Cairo', sans-serif;
 }
 
-html,
-body,
-
-table,
-th,
-td,
-tr,
-button,
-input,
-select,
-textarea,
-label,
-div,
-span,
-a,
-li,
-p,
-h1,
-h2,
-h3,
-h4,
-h5,
-h6,
-.dataTables_wrapper {
+html, body, table, th, td, tr, button, input, select, textarea, label, div, span, a, li, p, h1, h2, h3, h4, h5, h6, .dataTables_wrapper {
     font-family: var(--app-font) !important;
 }
-
-    </style>
+</style>
 @extends('layouts/layoutMaster')
 
 @section('title', $title)
@@ -109,7 +83,7 @@ h6,
                                 <div class="col-md-12">
                                     <label for="worker_id" class="form-label">
                                         {{ __('field.worker') }}
-                                        <small class="text-muted">({{ __('field.optional') }} - {{ __('field.tip_will_be_for_this_worker') }})</small>
+                                        <small class="text-muted">({{ __('field.tip_will_be_for_this_worker') }})</small>
                                     </label>
                                     <select class="select2 form-control" id="worker_id" name="worker_id">
                                         <option value="">{{ __('field.Choose Worker') }}</option>
@@ -164,7 +138,7 @@ h6,
                                     if($item['type'] === 'user_wallet') {
                                         $displayPrice = $item['invoiced_amount'] ?? ($item['amount'] ?? 0);
                                         $originalPriceTotal = $displayPrice;
-                                    } elseif($item['type'] === 'service' && !empty($item['services']) && is_array($item['services'])    ) {
+                                    } elseif($item['type'] === 'service' && !empty($item['services']) && is_array($item['services'])) {
                                         foreach ($item['services'] as $svc) {
                                             $displayPrice += (float)($svc['price'] ?? 0);
                                             $originalPriceTotal += (float)($svc['original_price'] ?? $svc['price'] ?? 0);
@@ -236,20 +210,6 @@ h6,
                                             @endif
                                             @if(isset($item['worker_name']))
                                                 <br>{{ __('field.worker') }}: {{ $item['worker_name'] }}
-                                                @php
-                                                    $itemWorkerId = $item['worker_id'] ?? null;
-                                                    $itemWorker = $itemWorkerId ? $workers->where('id', $itemWorkerId)->first() : null;
-                                                    // Fallback to name if ID not present or not found
-                                                    if (!$itemWorker) {
-                                                        $itemWorker = $workers->where('name', $item['worker_name'])->first();
-                                                    }
-                                                @endphp
-                                                @if($itemWorker && $itemWorker->is_center_user)
-                                                    ({{ $centerUser->name ?? '' }} - reception)
-                                                @endif
-                                            @endif
-                                            @if(isset($item['commission']))
-                                                <br>{{ __('field.commission') }}: {{ $item['commission'] }}%
                                             @endif
                                         </small>
                                     @endif
@@ -355,6 +315,23 @@ h6,
 
             // Process Payment
             $('#processPaymentBtn').on('click', function() {
+                const tip = parseFloat($('#tip').val()) || 0;
+                const workerId = $('#worker_id').val();
+
+                // ✅ STRICT VALIDATION: If there is a tip, a worker MUST be selected
+                if (tip > 0 && (!workerId || workerId === '')) {
+                    if (typeof toastr !== 'undefined') {
+                        toastr.error('{{ __("field.worker") }} is required when adding a tip.');
+                    }
+                    // Highlight the Select2 dropdown
+                    $('#worker_id').next('.select2-container').find('.select2-selection').css('border-color', '#dc3545');
+                    $('#worker_id').select2('open');
+                    return false; // Stop the AJAX request
+                } else {
+                    // Reset border
+                    $('#worker_id').next('.select2-container').find('.select2-selection').css('border-color', '#e5ddd2');
+                }
+
                 const $btn = $(this);
                 const originalHtml = $btn.html();
                 $btn.prop('disabled', true).html('<i class="ti ti-loader-2 me-1"></i>{{ __('admin.sending') }}');
@@ -364,8 +341,8 @@ h6,
                     type: 'POST',
                     data: {
                         _token: '{{ csrf_token() }}',
-                        worker_id: $('#worker_id').val() || null,
-                        tip: $('#tip').val() || 0
+                        worker_id: workerId, // Send the validated ID
+                        tip: tip
                     },
                     success: function(response) {
                         if (response.message === 'redirect_to_home') {
@@ -409,4 +386,3 @@ h6,
         });
     </script>
 @endsection
-

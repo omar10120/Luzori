@@ -1120,6 +1120,12 @@ class SalesService
      */
     public function addTipToSale(Sale $sale, float $tip, ?int $workerId = null): Sale
     {
+        
+
+        if (!$workerId) {
+            throw new \Exception(__('field.worker') . ' is required when adding a tip.');
+        }
+
         if ($tip <= 0) {
             throw new \Exception(__('field.tip_required'));
         }
@@ -1127,6 +1133,8 @@ class SalesService
         if ($tip > 200) {
             throw new \Exception(__('field.between_0_200'));
         }
+
+        
 
         $sale->loadMissing(['bookings.details.worker', 'bookings.details.service.translation']);
 
