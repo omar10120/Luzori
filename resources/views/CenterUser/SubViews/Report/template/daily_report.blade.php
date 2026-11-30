@@ -101,9 +101,9 @@
                         @if (isset($payments_with_prices[$index]) && !empty($payments_with_prices[$index]))
                             <tr>
                                 <td colspan="{{ count($firstusers) }}">
-                                
+
                                     <strong>{{ __('field.'.$value) }}</strong>
-                                    
+
                                 </td>
                             </tr>
                             <tr>
@@ -118,11 +118,7 @@
                                         @endif
                                         @if (isset($payments_with_prices[$index][$user->id]))
                                             @foreach ($payments_with_prices[$index][$user->id] as $with_price)
-                                                @php
-                                                    $productPaymentMethods = get_payment_method_names('product');
-                                                    $isProductPayment = in_array($index, $productPaymentMethods);
-                                                @endphp
-                                                @if ($isProductPayment && is_array($with_price) && isset($with_price['products']))
+                                                @if (is_array($with_price) && isset($with_price['products']))
                                                     @php
                                                         $user_total += $with_price['amount'];
                                                         if (isset($total_payments_types[$index])) {
@@ -142,14 +138,14 @@
                                                             <hr style="margin-top:5px;margin-bottom:5px;">
                                                         @endif
                                                     @endforeach
-                                                    
+
                                                     {{-- ✅ PATCHED: Display Buy Product Comment --}}
                                                     @if (!empty($with_price['comment']))
                                                         <div style="color: #0066cc; margin-top: 5px;">
                                                             <i>Comment: {{ $with_price['comment'] }}</i>
                                                         </div>
                                                     @endif
-                                                    
+
                                                     <br>
                                                 @else
                                                     @php
@@ -169,21 +165,21 @@
                                                             @if (optional($with_price)['details'])
                                                                 @foreach ($with_price['details'] as $key => $amountItem)
                                                                     <span>
-                                                                
+
                                                                         {{ $amountItem }}
                                                                         {{ get_symbol_type($with_price['type'] ?? '') }}
-                                                                
+
                                                                         @php
                                                                             $lineDiscountValue = $with_price['discountValueArr'][$key] ?? $with_price['discount_value'] ?? null;
                                                                         @endphp
                                                                         @if (!empty($lineDiscountValue))
                                                                             <br><span style="color: #0066cc; font-weight: bold;">({{ $lineDiscountValue }})</span>
                                                                         @endif
-                                                                
+
                                                                         @if (!empty($with_price['codesArr'][$key]))
                                                                             <br>{{ $with_price['codesArr'][$key] }}
                                                                         @endif
-                                                                        
+
                                                                         @if (empty($with_price['is_default']))
                                                                             <br>
                                                                             {{ $with_price['detailsArr'][$key]->full_name }}
@@ -191,7 +187,7 @@
                                                                             {{ $with_price['detailsArr'][$key]->mobile }}
                                                                         @endif
                                                                         <br>
-                                                                        
+
                                                                         @if (!empty($with_price['notes']))
                                                                             <br>Comment : {{ is_array($with_price['notes']) ? ($with_price['notes'][$key] ?? '') : $with_price['notes'] }}
                                                                         @endif
@@ -210,7 +206,7 @@
                                                                     <br> <span>{{ $with_price['code'] }}</span>
                                                                 @endif
                                                                 @if (empty($with_price['is_default']))
-                                                                    <br>{{ $with_price['client_name'] }}
+                                                                    <br>{{ $with_price['client_name'] ?? '' }}
                                                                 @endif
                                                             @endif
                                                         </div>
@@ -383,7 +379,7 @@
                                 <tr>
                                     <td colspan="{{ count($secondusers) }}">
                                         <strong>{{ __('field.'.$value) }}</strong>
-                                        
+
                                     </td>
                                 </tr>
                                 <tr>
@@ -398,11 +394,7 @@
                                             @endif
                                             @if (isset($payments_with_prices[$index][$user->id]))
                                                 @foreach ($payments_with_prices[$index][$user->id] as $with_price)
-                                                    @php
-                                                    $productPaymentMethods = get_payment_method_names('product');
-                                                    $isProductPayment = in_array($index, $productPaymentMethods);
-                                                @endphp
-                                                @if ($isProductPayment && is_array($with_price) && isset($with_price['products']))
+                                                @if (is_array($with_price) && isset($with_price['products']))
                                                         @php
                                                             $user_total += $with_price['amount'];
                                                             if (isset($total_payments_types[$index])) {
@@ -422,14 +414,14 @@
                                                                 <hr style="margin-top:5px;margin-bottom:5px;">
                                                             @endif
                                                         @endforeach
-                                                        
+
                                                         {{-- ✅ PATCHED: Display Buy Product Comment --}}
                                                         @if (!empty($with_price['comment']))
                                                             <div style="color: #0066cc; margin-top: 5px;">
                                                                 <i>Comment: {{ $with_price['comment'] }}</i>
                                                             </div>
                                                         @endif
-                                                        
+
                                                         <br>
                                                     @else
                                                         @php
@@ -460,7 +452,7 @@
                                                                             @if (!empty($with_price['codesArr'][$key]))
                                                                                 <br>{{ $with_price['codesArr'][$key] }}
                                                                             @endif
-                                                                            
+
                                                                             @if (empty($with_price['is_default']))
                                                                                 <br>
                                                                                 {{ $with_price['detailsArr'][$key]->full_name }}
@@ -468,7 +460,7 @@
                                                                                 {{ $with_price['detailsArr'][$key]->mobile }}
                                                                             @endif
                                                                             <br>
-                                                                            
+
                                                                             @if (!empty($with_price['notes']))
                                                                                 <br>Comment : {{ is_array($with_price['notes']) ? ($with_price['notes'][$key] ?? '') : $with_price['notes'] }}
                                                                             @endif
@@ -480,7 +472,7 @@
                                                                     @endforeach
                                                                 @else
                                                                     <span>{{ $with_price['amount'] }}</span>
-                                                                    <span>{{ get_symbol_type($with_price['type'] ?? '') }}</span> 
+                                                                    <span>{{ get_symbol_type($with_price['type'] ?? '') }}</span>
                                                                     @if (!empty($with_price['discount_value']))
                                                                         <br><span style="color: #0066cc; font-weight: bold;">({{ $with_price['discount_value'] }})</span>
                                                                     @endif
@@ -488,7 +480,7 @@
                                                                         <br> <span>{{ $with_price['code'] }}</span>
                                                                     @endif
                                                                     @if (empty($with_price['is_default']))
-                                                                        <br>{{ $with_price['client_name'] }}
+                                                                        <br>{{ $with_price['client_name'] ?? '' }}
                                                                     @endif
                                                                 @endif
                                                             </div>
@@ -669,11 +661,7 @@
                                         @endif
                                         @if (isset($payments_with_prices[$index][$user->id]))
                                             @foreach ($payments_with_prices[$index][$user->id] as $with_price)
-                                                @php
-                                                    $productPaymentMethods = get_payment_method_names('product');
-                                                    $isProductPayment = in_array($index, $productPaymentMethods);
-                                                @endphp
-                                                @if ($isProductPayment && is_array($with_price) && isset($with_price['products']))
+                                                @if (is_array($with_price) && isset($with_price['products']))
                                                     @php
                                                         $user_total += $with_price['amount'];
                                                         if (isset($total_payments_types[$index])) {
@@ -693,14 +681,14 @@
                                                             <hr style="margin-top:5px;margin-bottom:5px;">
                                                         @endif
                                                     @endforeach
-                                                    
+
                                                     {{-- ✅ PATCHED: Display Buy Product Comment --}}
                                                     @if (!empty($with_price['comment']))
                                                         <div style="color: #0066cc; margin-top: 5px;">
                                                             <i>Comment: {{ $with_price['comment'] }}</i>
                                                         </div>
                                                     @endif
-                                                    
+
                                                     <br>
                                                 @else
                                                     @php
@@ -731,7 +719,7 @@
                                                                         @if (!empty($with_price['codesArr'][$key]))
                                                                             <br>{{ $with_price['codesArr'][$key] }}
                                                                         @endif
-                                                                        
+
                                                                         @if (empty($with_price['is_default']))
                                                                             <br>
                                                                             {{ $with_price['detailsArr'][$key]->full_name }}
@@ -739,7 +727,7 @@
                                                                             {{ $with_price['detailsArr'][$key]->mobile }}
                                                                         @endif
                                                                         <br>
-                                                                        
+
                                                                         @if (!empty($with_price['notes']))
                                                                             <br>Comment : {{ is_array($with_price['notes']) ? ($with_price['notes'][$key] ?? '') : $with_price['notes'] }}
                                                                         @endif
@@ -758,7 +746,7 @@
                                                                     <br> <span>{{ $with_price['code'] }}</span>
                                                                 @endif
                                                                 @if (empty($with_price['is_default']))
-                                                                    <br>{{ $with_price['client_name'] }}
+                                                                    <br>{{ $with_price['client_name'] ?? '' }}
                                                                 @endif
                                                             @endif
                                                         </div>
@@ -885,7 +873,7 @@
                             }
                         @endphp
                         <td style="width: 50px;background-color: #666;color: #fff;text-align: center">
-                            <strong>{{ __('field.'.$type) }}</storng>
+                            <strong>{{ __('field.'.$type) }}</strong>
                         </td>
                         <td style="width:50px;">
                             <strong>{{ get_currency() . get_num_format($total_payments_types[$getPaymentsType]) }}</strong>
