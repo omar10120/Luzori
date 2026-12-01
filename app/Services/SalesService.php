@@ -364,22 +364,59 @@ class SalesService
             }
 
             // Process user_wallet items (assign existing wallet to user)
-            foreach ($userWalletItems as $item) {
-                $userWallet = $this->createUserWalletFromCartItem($item, $branchId);
-                
-                // Create SaleItem for UserWallet
-                SaleItem::create([
-                    'sale_id' => $sale->id,
-                    'item_type' => 'user_wallet',
-                    'itemable_id' => $userWallet->id,
-                    'itemable_type' => 'App\Models\UserWallet',
-                    'quantity' => 1,
-                    'price' => $item['invoiced_amount'] ?? ($item['amount'] ?? 0),
-                    'subtotal' => $item['invoiced_amount'] ?? ($item['amount'] ?? 0),
-                ]);
-            }
+                      // Process user_wallet items (assign existing wallet to user)
+                      foreach ($userWalletItems as $item) {
+                        $userWallet = $this->createUserWalletFromCartItem($item, $branchId);
+                        
+                        // Create SaleItem for UserWallet
+                        SaleItem::create([
+                            'sale_id' => $sale->id,
+                            'item_type' => 'user_wallet',
+                            'itemable_id' => $userWallet->id,
+                            'itemable_type' => 'App\Models\UserWallet',
+                            'quantity' => 1,
+                            'price' => $item['invoiced_amount'] ?? ($item['amount'] ?? 0),
+                            'subtotal' => $item['invoiced_amount'] ?? ($item['amount'] ?? 0),
+                        ]);
+                    }
+        
+                    // ✅ ADD THIS BLOCK RIGHT HERE ✅
+                    // If the sale has a tip but no worker_id, find the worker who received the tip in the booking details
+                    // ✅ ADD THIS BLOCK RIGHT HERE ✅
+                    // If the sale has a tip but no worker_id, find the worker who received the tip in the booking details
+                    // ✅ FALLBACK 1: If the sale has a tip but no worker_id, find the worker who received the tip
+                    if (empty($sale->worker_id) && $sale->tip > 0) {
+                        $tipWorkerId = \App\Models\BookingDetail::whereHas('booking', function ($q) use ($sale) {
+                                $q->where('sale_id', $sale->id);
+                            })
+                            ->where('tip', '>', 0)
+                            ->whereNotNull('worker_id')
+                            ->value('worker_id');
 
-            DB::commit();
+                        if ($tipWorkerId) {
+                            $sale->update(['worker_id' => $tipWorkerId]);
+                        }
+                    }
+
+                // ✅ FALLBACK 2: If the sale still has no worker but has a buy_product with a worker,
+                // use the buy_product's worker for reporting and commission attribution.
+                    if (empty($sale->worker_id)) {
+                        $productWorkerId = \App\Models\BuyProduct::where('sale_id', $sale->id)
+                            ->whereNotNull('worker_id')
+                            ->value('worker_id');
+
+                        if ($productWorkerId) {
+                            $sale->update(['worker_id' => $productWorkerId]);
+                        }
+                    }
+
+                    // ✅ FALLBACK 3: Also ensure every buy_product has a sales_worker_id (for reports)
+                    \App\Models\BuyProduct::where('sale_id', $sale->id)
+                        ->whereNull('sales_worker_id')
+                        ->whereNotNull('worker_id')
+                        ->update(['sales_worker_id' => \DB::raw('worker_id')]);
+
+                    DB::commit();
 
             $sale->load(['client', 'branch.translation']);
             
@@ -865,14 +902,16 @@ class SalesService
             $commissionTypeValue = null;
         }
         
+        $productWorkerId = $firstProduct['worker_id'] ?? $firstProduct['sales_worker_id'] ?? null;
+
         $buyProduct = BuyProduct::create([
             'payment_type' => $paymentType,
             'comment' => $firstProduct['comment'] ?? null,
             'discount' => $firstProduct['discount'] ?? null,
             'commission' => $commissionValue,
             'commission_type' => $commissionTypeValue,
-            'sales_worker_id' => $firstProduct['sales_worker_id'] ?? $firstProduct['worker_id'] ?? null,
-            'worker_id' => $firstProduct['worker_id'] ?? $firstProduct['sales_worker_id'] ?? null,
+            'sales_worker_id' => $productWorkerId,
+            'worker_id' => $productWorkerId,
             'created_by' => auth('center_user')->id() ?? auth('center_api')->id(),
             'sale_id' => $saleId,
         ]);
@@ -1103,6 +1142,12 @@ class SalesService
      */
     public function addTipToSale(Sale $sale, float $tip, ?int $workerId = null): Sale
     {
+        
+
+        if (!$workerId) {
+            throw new \Exception(__('field.worker') . ' is required when adding a tip.');
+        }
+
         if ($tip <= 0) {
             throw new \Exception(__('field.tip_required'));
         }
@@ -1110,6 +1155,8 @@ class SalesService
         if ($tip > 200) {
             throw new \Exception(__('field.between_0_200'));
         }
+
+        
 
         $sale->loadMissing(['bookings.details.worker', 'bookings.details.service.translation']);
 

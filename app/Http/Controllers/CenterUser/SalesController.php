@@ -697,7 +697,7 @@ class SalesController extends Controller
         }
 
         $request->validate([
-            'worker_id' => 'nullable|exists:workers,id',
+            'worker_id' => 'required|exists:workers,id', 
             'tip' => 'required|numeric|min:0.01|max:200',
         ]);
 

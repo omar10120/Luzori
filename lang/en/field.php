@@ -599,7 +599,9 @@ return [
     'otp_channel' => 'OTP Delivery Channel',
     'via_sms'     => 'Via SMS',
     'via_email'   => 'Via Email',   
-    'otp_channel_help' => 'otp channel help'
+    'otp_channel_help' => 'otp channel help',
+    'between_0_200' => 'Between 0 and 200',
+    'between_0_800' => 'Between 0 and 800',
 
 
 ];
