@@ -11,7 +11,8 @@ use App\Models\Worker;
 use App\Models\Sale;
 use Illuminate\Support\Facades\DB;
 use niklasravnsborg\LaravelPdf\Facades\Pdf;
-use Carbon\Carbon; 
+use Carbon\Carbon;
+use Carbon\CarbonPeriod;
 
 class StaffReportController extends Controller
 {
@@ -22,19 +23,36 @@ class StaffReportController extends Controller
             return abort(403);
         }
 
-        // ── Distinct years, latest first ──
         $years = Booking::select(DB::raw('DISTINCT YEAR(booking_date) as year'))
             ->orderByDesc('year')
             ->get();
 
-        // ── Default selected year = latest year in the list ──
-        $selected_year = $request->get('year') ?? optional($years->first())->year;
-
-        // ── Default selected month = current month ──
+        $selected_year = $request->get('year') ?? optional($years->first())->year ?? now()->year;
         $selected_month = $request->get('month') ?? now()->month;
 
-        // ── Role-aware branch filter ──
-        $user     = auth('center_user')->user();
+        $defaultFrom = Carbon::create((int) $selected_year, (int) $selected_month, 1)->startOfDay();
+        $defaultTo = (clone $defaultFrom)->endOfMonth();
+
+        $date_from = $request->filled('date_from')
+            ? Carbon::parse($request->get('date_from'))->startOfDay()
+            : $defaultFrom;
+        $date_to = $request->filled('date_to')
+            ? Carbon::parse($request->get('date_to'))->endOfDay()
+            : $defaultTo;
+
+        if ($date_from->gt($date_to)) {
+            [$date_from, $date_to] = [$date_to->copy()->startOfDay(), $date_from->copy()->endOfDay()];
+        }
+
+        // Cap range to avoid huge reports (max 92 days ~ 3 months)
+        if ($date_from->diffInDays($date_to) > 92) {
+            $date_to = $date_from->copy()->addDays(92)->endOfDay();
+        }
+
+        $selected_date_from = $date_from->format('Y-m-d');
+        $selected_date_to = $date_to->format('Y-m-d');
+
+        $user = auth('center_user')->user();
         $userRole = get_user_role();
 
         if ($userRole == 1) {
@@ -44,7 +62,7 @@ class StaffReportController extends Controller
         }
 
         $selected_branch = $branch_id_filter;
-        $template = "";
+        $template = '';
 
         $temp_branches = Branch::query();
         if ($userRole != 1) {
@@ -55,177 +73,166 @@ class StaffReportController extends Controller
         $vacationsWorkerDays = Vacation::get()->toArray();
         $vacationsWorkerIds = [];
 
-        if (!empty($selected_year)) {
-            $temp_report = Booking::whereYear('booking_date', $selected_year)
-                ->whereMonth('booking_date', $selected_month)
-                ->whereHas('details', function ($query) {
-                    $query->where('status', 'confirmed');
-                })
-                ->with(['details' => function ($query) {
-                    $query->where('status', 'confirmed');
-                }]);
+        $temp_report = Booking::whereBetween('booking_date', [$selected_date_from, $selected_date_to])
+            ->whereHas('details', function ($query) {
+                $query->where('status', 'confirmed');
+            })
+            ->with(['details' => function ($query) {
+                $query->where('status', 'confirmed');
+            }]);
 
-            if ($branch_id_filter) {
-                $temp_report->where('branch_id', $branch_id_filter);
-            }
-            $report = $temp_report->get();
-            
-            $temp_users = Worker::query();
-            if ($branch_id_filter) {
-                $temp_users->where('branch_id', $branch_id_filter);
-            }
+        if ($branch_id_filter) {
+            $temp_report->where('branch_id', $branch_id_filter);
+        }
+        $report = $temp_report->get();
 
-            // Clone the builder for each group so skip/take don't leak between them.
-            $firstusers  = (clone $temp_users)->skip(0)->take(16)->get();                // workers 0–15
-            $firstusers_last_total = [];
-            $firstusers_last_total_price = [];
-            $firstusers_last_total_tips = [];
-            $secondusers = (clone $temp_users)->skip(16)->take(33)->get();               // workers 16–48
-            $secondusers_last_total = [];
-            $secondusers_last_total_price = [];
-            $secondusers_last_total_tips = [];
-            // "Rest" starts at 49 (16 + 33). A limit is required so MySQL/MariaDB
-            // accepts the OFFSET (bare `OFFSET n` without `LIMIT` is a syntax error).
-            $restusers   = (clone $temp_users)->skip(49)->take(PHP_INT_MAX)->get();      // workers 49+
-            $restusers_last_total = [];
-            $restusers_last_total_price = [];
-            $restusers_last_total_tips = [];
+        $temp_users = Worker::query();
+        if ($branch_id_filter) {
+            $temp_users->where('branch_id', $branch_id_filter);
+        }
 
-            foreach ($firstusers as $index => $value) {
-                $firstusers_last_total[$value->id] = 0;
-                $firstusers_last_total_price[$value->id] = 0;
-                $firstusers_last_total_tips[$value->id] = 0;
-            }
-            foreach ($secondusers as $index => $value) {
-                $secondusers_last_total[$value->id] = 0;
-                $secondusers_last_total_price[$value->id] = 0;
-                $secondusers_last_total_tips[$value->id] = 0;
-            }
-            foreach ($restusers as $index => $value) {
-                $restusers_last_total[$value->id] = 0;
-                $restusers_last_total_price[$value->id] = 0;
-                $restusers_last_total_tips[$value->id] = 0;
-            }
+        $firstusers = (clone $temp_users)->skip(0)->take(16)->get();
+        $firstusers_last_total = [];
+        $firstusers_last_total_price = [];
+        $firstusers_last_total_tips = [];
+        $secondusers = (clone $temp_users)->skip(16)->take(33)->get();
+        $secondusers_last_total = [];
+        $secondusers_last_total_price = [];
+        $secondusers_last_total_tips = [];
+        $restusers = (clone $temp_users)->skip(49)->take(PHP_INT_MAX)->get();
+        $restusers_last_total = [];
+        $restusers_last_total_price = [];
+        $restusers_last_total_tips = [];
 
-            $result = [];
-            $memberShipCardsUsers = [];
-            $discountUsers = [];
-            $days = cal_days_in_month(CAL_GREGORIAN, (int) $selected_month, (int) $selected_year);
-            for ($i = 1; $i <= $days; $i++) {
-                $month = ($selected_month <= 9) ? "0" . $selected_month : $selected_month;
-                $day = ($i <= 9) ? "0" . $i : $i;
-                $date = $selected_year . "-" . $month . "-" . $day;
-                $temp = [];
-                foreach ($firstusers as $index => $value) {
-                    $temp[$value->id] = 0;
-                }
-                foreach ($secondusers as $index => $value) {
-                    $temp[$value->id] = 0;
-                }
-                foreach ($restusers as $index => $value) {
-                    $temp[$value->id] = 0;
-                }
-                $result['price'][$date] = $temp;
-                $result['tips'][$date] = $temp;
-                $memberShipCardsUsers[$date] = $temp;
-                $discountUsers[$date] = $temp;
-                $vacationsWorkerIds[$date] = array_values(array_filter($vacationsWorkerDays, function ($e) use ($date) {
-                    return $e["day"] == $date;
-                }));
-                $temp = [];
-                foreach ($vacationsWorkerIds[$date] as $item) {
-                    $temp[] = $item["worker_id"];
-                }
-                $vacationsWorkerIds[$date] = $temp;
-            }
+        foreach ($firstusers as $value) {
+            $firstusers_last_total[$value->id] = 0;
+            $firstusers_last_total_price[$value->id] = 0;
+            $firstusers_last_total_tips[$value->id] = 0;
+        }
+        foreach ($secondusers as $value) {
+            $secondusers_last_total[$value->id] = 0;
+            $secondusers_last_total_price[$value->id] = 0;
+            $secondusers_last_total_tips[$value->id] = 0;
+        }
+        foreach ($restusers as $value) {
+            $restusers_last_total[$value->id] = 0;
+            $restusers_last_total_price[$value->id] = 0;
+            $restusers_last_total_tips[$value->id] = 0;
+        }
 
-            $selected_memberShipCardsUsers = [];
-            if (isset($result['price']) && isset($result['tips'])) {
-                if (!$report->isEmpty()) {
-                    foreach ($report as $value) {
-                        $booking_date_str = $value->booking_date->format('Y-m-d');
-                        if (isset($result['price'][$booking_date_str]) && isset($result['tips'][$booking_date_str])) {
-                            if (!$value->details->isEmpty()) {
-                                foreach ($value->details as $detail) {
-                                    if (!isset($result['price'][$booking_date_str][$detail->worker_id]) && !isset($result['tips'][$booking_date_str][$detail->worker_id])) {
-                                        continue;
-                                    }
-                                    $price = $detail->price;
-                         
-                                    $result['price'][$booking_date_str][$detail->worker_id] += $price;
-                                   
+        $result = [];
+        $memberShipCardsUsers = [];
+        $discountUsers = [];
+
+        $period = CarbonPeriod::create($date_from->copy()->startOfDay(), $date_to->copy()->startOfDay());
+        foreach ($period as $day) {
+            $date = $day->format('Y-m-d');
+            $temp = [];
+            foreach ($firstusers as $value) {
+                $temp[$value->id] = 0;
+            }
+            foreach ($secondusers as $value) {
+                $temp[$value->id] = 0;
+            }
+            foreach ($restusers as $value) {
+                $temp[$value->id] = 0;
+            }
+            $result['price'][$date] = $temp;
+            $result['tips'][$date] = $temp;
+            $memberShipCardsUsers[$date] = $temp;
+            $discountUsers[$date] = $temp;
+            $vacationsWorkerIds[$date] = array_values(array_filter($vacationsWorkerDays, function ($e) use ($date) {
+                return $e['day'] == $date;
+            }));
+            $temp = [];
+            foreach ($vacationsWorkerIds[$date] as $item) {
+                $temp[] = $item['worker_id'];
+            }
+            $vacationsWorkerIds[$date] = $temp;
+        }
+
+        if (isset($result['price']) && isset($result['tips'])) {
+            if (!$report->isEmpty()) {
+                foreach ($report as $value) {
+                    $booking_date_str = $value->booking_date->format('Y-m-d');
+                    if (isset($result['price'][$booking_date_str]) && isset($result['tips'][$booking_date_str])) {
+                        if (!$value->details->isEmpty()) {
+                            foreach ($value->details as $detail) {
+                                if (!isset($result['price'][$booking_date_str][$detail->worker_id]) && !isset($result['tips'][$booking_date_str][$detail->worker_id])) {
+                                    continue;
                                 }
+                                $result['price'][$booking_date_str][$detail->worker_id] += $detail->price;
                             }
                         }
                     }
                 }
-                
-            
-                $temp_sales_tips = Sale::query()
-                    ->whereYear('created_at', $selected_year)
-                    ->whereMonth('created_at', $selected_month)
-                    ->whereNotNull('worker_id')
-                    ->where('tip', '>', 0);
-
-                if ($branch_id_filter) {
-                    $temp_sales_tips->where('branch_id', $branch_id_filter);
-                }
-
-                foreach ($temp_sales_tips->get(['worker_id', 'tip', 'created_at']) as $sale) {
-                    $sale_date_str = Carbon::parse($sale->created_at)->format('Y-m-d');
-                    if (!isset($result['tips'][$sale_date_str][$sale->worker_id])) {
-                        continue;
-                    }
-                    $result['tips'][$sale_date_str][$sale->worker_id] += (float) $sale->tip;
-                }
             }
 
-          
-            if (!empty($result) && isset($result['price'])) {
-                foreach ($result['price'] as $date => $workers_list) {
-                    foreach ($workers_list as $worker_id => $price) {
-                        if (isset($memberShipCardsUsers[$date][$worker_id])) {
-                            $result['price'][$date][$worker_id] -= $memberShipCardsUsers[$date][$worker_id];
-                        }
-                        if (isset($discountUsers[$date][$worker_id])) {
-                            $result['price'][$date][$worker_id] -= $discountUsers[$date][$worker_id];
-                        }
+            $temp_sales_tips = Sale::query()
+                ->whereBetween('created_at', [$date_from->copy()->startOfDay(), $date_to->copy()->endOfDay()])
+                ->whereNotNull('worker_id')
+                ->where('tip', '>', 0);
+
+            if ($branch_id_filter) {
+                $temp_sales_tips->where('branch_id', $branch_id_filter);
+            }
+
+            foreach ($temp_sales_tips->get(['worker_id', 'tip', 'created_at']) as $sale) {
+                $sale_date_str = Carbon::parse($sale->created_at)->format('Y-m-d');
+                if (!isset($result['tips'][$sale_date_str][$sale->worker_id])) {
+                    continue;
+                }
+                $result['tips'][$sale_date_str][$sale->worker_id] += (float) $sale->tip;
+            }
+        }
+
+        if (!empty($result) && isset($result['price'])) {
+            foreach ($result['price'] as $date => $workers_list) {
+                foreach ($workers_list as $worker_id => $price) {
+                    if (isset($memberShipCardsUsers[$date][$worker_id])) {
+                        $result['price'][$date][$worker_id] -= $memberShipCardsUsers[$date][$worker_id];
+                    }
+                    if (isset($discountUsers[$date][$worker_id])) {
+                        $result['price'][$date][$worker_id] -= $discountUsers[$date][$worker_id];
                     }
                 }
             }
+        }
 
-            $template = (string)view('CenterUser.SubViews.Report.template.staff_report', compact(
-                'result',
-                'firstusers',
-                'secondusers',
-                'restusers',
-                'firstusers_last_total',
-                'firstusers_last_total_price',
-                'firstusers_last_total_tips',
-                'secondusers_last_total',
-                'secondusers_last_total_price',
-                'secondusers_last_total_tips',
-                'restusers_last_total',
-                'restusers_last_total_price',
-                'restusers_last_total_tips',
-                'vacationsWorkerIds'
-            ));
+        $template = (string) view('CenterUser.SubViews.Report.template.staff_report', compact(
+            'result',
+            'firstusers',
+            'secondusers',
+            'restusers',
+            'firstusers_last_total',
+            'firstusers_last_total_price',
+            'firstusers_last_total_tips',
+            'secondusers_last_total',
+            'secondusers_last_total_price',
+            'secondusers_last_total_tips',
+            'restusers_last_total',
+            'restusers_last_total_price',
+            'restusers_last_total_tips',
+            'vacationsWorkerIds'
+        ));
 
-            if (isset($request->is_pdf)) {
-                $options = [
-                    'format' => 'A4',
-                    'orientation' => 'landscape',
-                    'margin_top' => 1,
-                    'margin_bottom' => 1,
-                    'margin_left' => 1,
-                    'margin_right' => 1,
-                ];
+        if (isset($request->is_pdf)) {
+            $options = [
+                'format' => 'A4',
+                'orientation' => 'landscape',
+                'margin_top' => 1,
+                'margin_bottom' => 1,
+                'margin_left' => 1,
+                'margin_right' => 1,
+            ];
 
                 $pdf = Pdf::loadview('CenterUser.SubViews.Report.pdf.staff_report', compact(
-                    'template'
+                    'template',
+                    'selected_date_from',
+                    'selected_date_to'
                 ), [], $options);
-                return $pdf->stream('staff_report.pdf');
-            }
+
+            return $pdf->stream('staff_report.pdf');
         }
 
         return view('CenterUser.SubViews.Report.staff_report', compact(
@@ -233,6 +240,8 @@ class StaffReportController extends Controller
             'template',
             'selected_year',
             'selected_month',
+            'selected_date_from',
+            'selected_date_to',
             'branches',
             'selected_branch',
             'request',
