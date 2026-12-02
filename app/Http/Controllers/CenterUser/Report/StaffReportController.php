@@ -261,21 +261,23 @@ class StaffReportController extends Controller
 
         if (isset($request->is_pdf)) {
             $options = [
-                'format' => 'A4',
                 'orientation' => 'landscape',
-                'margin_top' => 1,
-                'margin_bottom' => 1,
-                'margin_left' => 1,
-                'margin_right' => 1,
+                'format' => 'A3', // or use [420, 297] for custom mm size
+                'margin_top' => 5,
+                'margin_bottom' => 5,
+                'margin_left' => 5,
+                'margin_right' => 5,
+                'dpi' => 120,
+                'default_font' => 'Poppins', // or your preferred font
+                'isHtml5ParserEnabled' => true,
+                'isPhpEnabled' => true,
+                'isRemoteEnabled' => true,
+                'tempDir' => storage_path('app/pdf-temp'),
             ];
+                // $pdf = Pdf::loadHTML($template)->setPaper('a3', 'landscape')->setOptions($options);
+                $pdf = Pdf::loadHTML($template, [], $options);
 
-                $pdf = Pdf::loadview('CenterUser.SubViews.Report.pdf.staff_report', compact(
-                    'template',
-                    'selected_date_from',
-                    'selected_date_to'
-                ), [], $options);
-
-            return $pdf->stream('staff_report.pdf');
+             return $pdf->stream('staff_report.pdf');
         }
 
         return view('CenterUser.SubViews.Report.staff_report', compact(
