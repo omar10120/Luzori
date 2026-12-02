@@ -6,10 +6,10 @@
     <title>{{ __('locale.staff_report') }}</title>
 
     <style>
-        /* Force Landscape and small margins to maximize space */
+        /* Maximize space with 2mm margins */
         @page {
             size: A4 landscape;
-            margin: 5mm;
+            margin: 2mm;
         }
 
         * {
@@ -26,12 +26,12 @@
         }
 
         h3 {
-            font-size: 16px !important;
+            font-size: 14px !important;
             margin-bottom: 2px;
         }
 
         p {
-            font-size: 12px !important;
+            font-size: 10px !important;
             margin-bottom: 5px !important;
         }
 
@@ -42,16 +42,22 @@
             width: 100%;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
-            page-break-inside: avoid !important; /* Prevents table from splitting */
+            /* REMOVED page-break-inside: avoid from table! */
         }
 
-        /* Drastically reduce padding and font size to fit 31 days on one page */
+        /* Aggressively shrink text, padding, and line-height */
         table td,
         table th {
             border: 1px solid #000000;
-            font-size: 9px !important; /* Reduced from 13px to 9px */
-            padding: 1px 2px !important; /* Reduced from 5px to 1px */
-            line-height: 1.2 !important;
+            font-size: 7px !important; /* Very small text to fit 31 days */
+            padding: 1px 1px !important; /* Minimal padding */
+            line-height: 1 !important; /* Tight lines */
+            text-align: center;
+        }
+
+        /* Only prevent individual rows from splitting */
+        tr {
+            page-break-inside: avoid !important;
         }
     </style>
 </head>
