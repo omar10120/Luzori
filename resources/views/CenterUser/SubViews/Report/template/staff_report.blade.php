@@ -60,6 +60,47 @@
         z-index: 3;
         box-shadow: 2px 0 5px -2px rgba(0, 0, 0, 0.15);
     }
+
+    @media print {
+        /* 1. Force the page to be Landscape */
+        @page {
+            size: A4 landscape; /* or letter landscape */
+            margin: 5mm;
+        }
+
+        /* 2. Force the browser to act like a big desktop screen */
+        body, html {
+            min-width: 1400px !important; /* Forces the menu to stay visible */
+            width: 100% !important;
+            background-color: #fff !important;
+        }
+
+        /* 3. Scale the entire page down so it fits the paper */
+        /* You can adjust the 65% up or down to make it bigger/smaller */
+        .wrapper, .main-content, body {
+            zoom: 65% !important; 
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        /* 4. Ensure the sidebar stays visible */
+        .sidebar {
+            display: block !important;
+            position: relative !important;
+            float: left !important;
+        }
+
+        /* 5. Make sure the table doesn't get cut off */
+        .table-responsive {
+            overflow: visible !important;
+            display: block !important;
+        }
+
+        /* 6. Keep table rows together */
+        tr {
+            page-break-inside: avoid;
+        }
+    }
 </style>
 <br>
 
