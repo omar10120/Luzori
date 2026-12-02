@@ -115,7 +115,7 @@
                 <td style="background-color: #666;color: #fff;text-align: center"><strong>{{ 'Total prices' }}</strong>
                 </td>
                 @foreach ($firstusers_last_total_price as $index => $value)
-                    <td style="background-color: #666;color: #fff;text-align: center"><strong>AED
+                    <td style="background-color: #666;color: #fff;text-align: center"><strong>
                             {{ number_format($value, 2, '.', '') }}</strong></td>
                 @endforeach
             </tr>
@@ -131,7 +131,7 @@
                 <td style="background-color: #666;color: #fff;text-align: center"><strong>{{ 'Total tips' }}</strong>
                 </td>
                 @foreach ($firstusers_last_total_tips as $index => $value)
-                    <td style="background-color: #666;color: #fff;text-align: center"><strong>AED
+                    <td style="background-color: #666;color: #fff;text-align: center"><strong>
                             {{ number_format($value, 2, '.', '') }}</strong></td>
                 @endforeach
             </tr>
@@ -156,7 +156,7 @@
                             }
                         @endphp
                     @endforeach
-                    <strong>AED {{ number_format($footer_total, 2, '.', '') }}</strong>
+                    <strong> {{ number_format($footer_total, 2, '.', '') }}</strong>
                 </td>
             </tr>
         </tfoot>
@@ -209,7 +209,7 @@
                 <td style="background-color: #666;color: #fff;text-align: center"><strong>{{ 'Total Prices' }}</strong>
                 </td>
                 @foreach ($secondusers_last_total_price as $index => $value)
-                    <td style="background-color: #666;color: #fff;text-align: center"><strong>AED
+                    <td style="background-color: #666;color: #fff;text-align: center"><strong>
                             {{ number_format($value, 2, '.', '') }}</strong></td>
                 @endforeach
             </tr>
@@ -225,7 +225,7 @@
                 <td style="background-color: #666;color: #fff;text-align: center"><strong>{{ 'Total tips' }}</strong>
                 </td>
                 @foreach ($secondusers_last_total_tips as $index => $value)
-                    <td style="background-color: #666;color: #fff;text-align: center"><strong>AED
+                    <td style="background-color: #666;color: #fff;text-align: center"><strong>
                             {{ number_format($value, 2, '.', '') }}</strong></td>
                 @endforeach
             </tr>
@@ -247,7 +247,7 @@
                             }
                         @endphp
                     @endforeach
-                    <strong>AED {{ number_format($footer_total, 2, '.', '') }}</strong>
+                    <strong> {{ number_format($footer_total, 2, '.', '') }}</strong>
                 </td>
             </tr>
         </tfoot>
@@ -296,7 +296,7 @@
                         <strong>{{ 'Total' }}</strong>
                     </td>
                     @foreach ($restusers_last_total as $index => $value)
-                        <td style="background-color: #666;color: #fff;text-align: center"><strong>AED
+                        <td style="background-color: #666;color: #fff;text-align: center"><strong>
                                 {{ number_format($value, 2, '.', '') }}</strong></td>
                     @endforeach
                 </tr>
@@ -316,7 +316,7 @@
                                 @endphp
                             @endforeach
                         @endif
-                        <strong>AED {{ number_format($footer_total, 2, '.', '') }}</strong>
+                        <strong> {{ number_format($footer_total, 2, '.', '') }}</strong>
                     </td>
                 </tr>
             </tfoot>
