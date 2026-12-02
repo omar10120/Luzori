@@ -1,10 +1,13 @@
-
+@php
+    $fontFamily = App::getLocale() == 'ar' ? 'Cairo' : 'Poppins';
+@endphp
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&family=Poppins:wght@400;700&display=swap" rel="stylesheet">
 <style>
     .daily-report-table {
         width: 100%;
         border-collapse: collapse;
         font-size: 10px;
-        
+        font-family: '{{ $fontFamily }}', sans-serif !important;
     }
 
     .daily-report-table td,
@@ -17,25 +20,25 @@
         font-size: 12px;
     }
 
-    /* Web-only styles (ignored by PDF) */
+    /* Apply web-only styles (ignored by PDF) */
     @media screen {
         .table-responsive {
             font-size: 12px;
-            overflow-x: auto;
+            overflow-x: auto; /* Enables horizontal scroll */
         }
 
         /* ── Sticky Top Row (Headers) ── */
         .table-responsive table thead th {
             position: sticky;
             top: 0;
-            background-color: #f8f9fa;
+            background-color: #f8f9fa; /* Light background to cover content */
             z-index: 2;
             box-shadow: 0 2px 2px -1px rgba(0, 0, 0, 0.15);
         }
 
         /* ── Sticky Top-Left Corner (Date Header) ── */
         .table-responsive table thead th:first-child {
-            z-index: 4;
+            z-index: 4; /* Stays on top of everything */
             left: 0;
             background-color: #f8f9fa;
         }
@@ -53,7 +56,7 @@
         .table-responsive table tfoot td:first-child {
             position: sticky;
             left: 0;
-            background-color: #666 !important;
+            background-color: #666 !important; /* Keeps dark background */
             z-index: 3;
             box-shadow: 2px 0 5px -2px rgba(0, 0, 0, 0.15);
         }
@@ -62,6 +65,8 @@
 <br>
 
 <div class="table-responsive">
+    {{-- FIRST TABLE --}}
+    @if (count($firstusers) > 0)
     <table class="table table-bordered">
         <thead>
             <tr>
@@ -95,12 +100,10 @@
                                     $total_prices += $result['price'][$date][$value->id];
                                     $total_tips += $result['tips'][$date][$value->id];
                                     $total += $result['price'][$date][$value->id];
-                                    // Tips removed from row total
                                 }
                                 $firstusers_last_total_price[$value->id] += $result['price'][$date][$value->id];
                                 $firstusers_last_total_tips[$value->id] += $result['tips'][$date][$value->id];
                                 $firstusers_last_total[$value->id] += $result['price'][$date][$value->id];
-                                // Tips removed from footer total
                             @endphp
                             <td>{{ number_format($result['price'][$date][$value->id], 2, '.', '') }}
                             </td>
@@ -110,7 +113,6 @@
             @endif
         </tbody>
         <tfoot>
-
             <tr>
                 <td style="background-color: #666;color: #fff;text-align: center"><strong>{{ 'Total prices' }}</strong>
                 </td>
@@ -146,9 +148,7 @@
             <tr>
                 <td colspan="{{ count($firstusers) + 1 }}"
                     style="background-color: #666;color: #fff;text-align: center">
-                    @php
-                        $footer_total = 0;
-                    @endphp
+                    @php $footer_total = 0; @endphp
                     @foreach ($firstusers_last_total as $index => $value)
                         @php
                             if ($index != 'total_without_free') {
@@ -161,7 +161,12 @@
             </tr>
         </tfoot>
     </table>
+    @endif 
+
     <br>
+
+    {{-- SECOND TABLE (Fixed: Wrapped with @if) --}}
+    @if (count($secondusers) > 0)
     <table class="table table-bordered">
         <thead>
             <tr>
@@ -190,12 +195,10 @@
                                     $total += $result['price'][$date][$value->id];
                                     $total_prices += $result['price'][$date][$value->id];
                                     $total_tips += $result['tips'][$date][$value->id];
-                                    // Tips removed from row total
                                 }
                                 $secondusers_last_total[$value->id] += $result['price'][$date][$value->id];
                                 $secondusers_last_total_tips[$value->id] += $result['tips'][$date][$value->id];
                                 $secondusers_last_total_price[$value->id] += $result['price'][$date][$value->id];
-                                // Tips removed from footer total
                             @endphp
                             <td>{{ number_format($result['price'][$date][$value->id], 2, '.', '') }}
                             </td>
@@ -240,6 +243,7 @@
             <tr>
                 <td colspan="{{ count($secondusers) + 1 }}"
                     style="background-color: #666;color: #fff;text-align: center">
+                    @php $footer_total = 0; @endphp
                     @foreach ($secondusers_last_total as $index => $value)
                         @php
                             if ($index != 'total_without_free') {
@@ -252,8 +256,11 @@
             </tr>
         </tfoot>
     </table>
+    @endif
     <br>
-    @if ($restusers != '[]')
+
+    {{-- THIRD TABLE --}}
+    @if (count($restusers) > 0)
         <table class="table table-bordered">
             <thead>
                 <tr>
@@ -282,7 +289,6 @@
                                         $total += $result['price'][$date][$value->id];
                                     }
                                     $restusers_last_total[$value->id] += $result['price'][$date][$value->id];
-                                    // Tips removed from footer total
                                 @endphp
                                 <td>{{ number_format($result['price'][$date][$value->id], 2, '.', '') }}</td>
                             @endforeach
@@ -303,10 +309,7 @@
                 <tr>
                     <td colspan="{{ count($restusers) + 1 }}"
                         style="background-color: #666;color: #fff;text-align: center">
-                        @php
-                            $footer_total = 0;
-                        @endphp
-                        {{-- Fixed Typo: Changed $lasrestusers_last_totalt_total to $restusers_last_total --}}
+                        @php $footer_total = 0; @endphp
                         @if (isset($restusers_last_total))
                             @foreach ($restusers_last_total as $index => $value)
                                 @php
