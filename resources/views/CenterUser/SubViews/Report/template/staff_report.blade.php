@@ -6,88 +6,29 @@
     .daily-report-table {
         width: 100%;
         border-collapse: collapse;
-        font-size: 10px;
+        font-size: 7px !important; /* Force tiny font for PDF */
         font-family: '{{ $fontFamily }}', sans-serif !important;
+        margin-bottom: 15px; /* Space between tables */
     }
 
     .daily-report-table td,
     .daily-report-table th {
         vertical-align: middle;
+        padding: 1px 2px !important;
+        line-height: 1.1 !important;
     }
 
     .daily-report-table strong {
         font-weight: 700 !important; 
-        font-size: 12px;
+        font-size: 8px !important;
     }
 
+    /* Keep scrollable for screen viewing, but it won't affect the PDF */
     .table-responsive {
-        font-size: 12px;
+        width: 100%;
         overflow-x: auto;
-        -webkit-print-color-adjust: exact !important;
-        print-color-adjust: exact !important;
-    }
-
-    /* ── Sticky Top Row (Headers) ── */
-    .table-responsive table thead th {
-        position: sticky;
-        top: 0;
-        background-color: #f8f9fa; 
-        z-index: 2;
-        box-shadow: 0 2px 2px -1px rgba(0, 0, 0, 0.15);
-    }
-
-    /* ── Sticky Left Column (Dates in body) ── */
-    .table-responsive table tbody td:first-child {
-        position: sticky;
-        left: 0;
-        background-color: #ffffff;
-        z-index: 3;
-        box-shadow: 2px 0 5px -2px rgba(0, 0, 0, 0.15);
-    }
-
-    /* ── Sticky Left Column (Dates in footer) ── */
-    .table-responsive table tfoot td:first-child {
-        position: sticky;
-        left: 0;
-        background-color: #444 !important; 
-        z-index: 3;
-        box-shadow: 2px 0 5px -2px rgba(0, 0, 0, 0.15);
-    }
-
-    /* =========================================
-       PDF / PRINT SPECIFIC OVERRIDES
-       ========================================= */
-    @media print {
-        .table-responsive table thead th,
-        .table-responsive table tbody td:first-child,
-        .table-responsive table tfoot td:first-child {
-            position: static !important;
-            box-shadow: none !important;
-        }
-
-        .table-responsive {
-            overflow: visible !important;
-        }
-
-        .daily-report-table {
-            font-size: 8px !important;
-        }
-        
-        .daily-report-table td, 
-        .daily-report-table th {
-            padding: 1px 2px !important;
-        }
-
-        .daily-report-table strong {
-            font-size: 9px !important;
-        }
-
-        tr {
-            page-break-inside: avoid !important;
-        }
     }
 </style>
-<br>
 
 <div class="table-responsive">
     <!-- FIRST TABLE -->
@@ -177,8 +118,7 @@
             </tr>
         </tfoot>
     </table>
-    <br>
-    
+
     <!-- SECOND TABLE -->
     <table class="table table-bordered daily-report-table">
         <thead>
@@ -266,8 +206,7 @@
             </tr>
         </tfoot>
     </table>
-    <br>
-    
+
     <!-- THIRD TABLE -->
     @if ($restusers != '[]')
         <table class="table table-bordered daily-report-table">
