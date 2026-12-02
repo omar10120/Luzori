@@ -16,14 +16,14 @@
     }
 
     .daily-report-table strong {
-        font-weight: 700 !important; /* Changed from 300 to make text bold and clear in PDF */
+        font-weight: 700 !important; /* Bold text for PDF clarity */
         font-size: 12px;
     }
 
     .table-responsive {
         font-size: 12px;
-        overflow-x: auto; /* Enables horizontal scroll */
-        -webkit-print-color-adjust: exact !important; /* Force PDF to print background colors */
+        overflow-x: auto;
+        -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
     }
 
@@ -31,14 +31,14 @@
     .table-responsive table thead th {
         position: sticky;
         top: 0;
-        background-color: #f8f9fa; /* Light background to cover content */
+        background-color: #f8f9fa;
         z-index: 2;
         box-shadow: 0 2px 2px -1px rgba(0, 0, 0, 0.15);
     }
 
     /* ── Sticky Top-Left Corner (Date Header) ── */
     .table-responsive table thead th:first-child {
-        z-index: 4; /* Stays on top of everything */
+        z-index: 4;
         left: 0;
         background-color: #f8f9fa;
     }
@@ -56,49 +56,66 @@
     .table-responsive table tfoot td:first-child {
         position: sticky;
         left: 0;
-        background-color: #444 !important; /* Darker background for better PDF contrast */
+        background-color: #444 !important;
         z-index: 3;
         box-shadow: 2px 0 5px -2px rgba(0, 0, 0, 0.15);
     }
 
+    /* =========================================
+       PRINT ONLY STYLES (Ctrl + P)
+       ========================================= */
     @media print {
-        /* 1. Force the page to be Landscape */
+        /* 1. Force Landscape to fit the wide table */
         @page {
-            size: A4 landscape; /* or letter landscape */
-            margin: 5mm;
+            size: landscape;
+            margin: 10mm;
         }
 
-        /* 2. Force the browser to act like a big desktop screen */
-        body, html {
-            min-width: 1400px !important; /* Forces the menu to stay visible */
+        /* 2. Hide the Sidebar, Navbar, Filters, and Buttons */
+        .sidebar, 
+        .navbar, 
+        .header, 
+        .topbar, 
+        .footer, 
+        .filters, 
+        form,
+        button,
+        .btn {
+            display: none !important;
+        }
+
+        /* 3. Make the content area take the full page width */
+        body, 
+        html, 
+        .main-content, 
+        .container,
+        .content-wrapper {
             width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
             background-color: #fff !important;
         }
 
-        /* 3. Scale the entire page down so it fits the paper */
-        /* You can adjust the 65% up or down to make it bigger/smaller */
-        .wrapper, .main-content, body {
-            zoom: 65% !important; 
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-        }
-
-        /* 4. Ensure the sidebar stays visible */
-        .sidebar {
-            display: block !important;
-            position: relative !important;
-            float: left !important;
-        }
-
-        /* 5. Make sure the table doesn't get cut off */
+        /* 4. Make sure the table doesn't break horizontally */
         .table-responsive {
             overflow: visible !important;
-            display: block !important;
         }
 
-        /* 6. Keep table rows together */
+        /* 5. Repeat table headers on every printed page */
+        thead {
+            display: table-header-group !important;
+        }
+
+        /* 6. Prevent table rows from splitting across pages */
         tr {
-            page-break-inside: avoid;
+            page-break-inside: avoid !important;
+        }
+        
+        /* 7. Ensure colors print perfectly */
+        .daily-report-table tfoot td {
+            background-color: #444 !important;
+            color: #ffffff !important;
         }
     }
 </style>
@@ -153,7 +170,6 @@
             @endif
         </tbody>
         <tfoot>
-
             <tr>
                 <td style="background-color: #444;color: #fff;text-align: center"><strong>{{ 'Total prices' }}</strong>
                 </td>
@@ -349,7 +365,6 @@
                         @php
                             $footer_total = 0;
                         @endphp
-                        {{-- Fixed Typo: Changed $lasrestusers_last_totalt_total to $restusers_last_total --}}
                         @if (isset($restusers_last_total))
                             @foreach ($restusers_last_total as $index => $value)
                                 @php
