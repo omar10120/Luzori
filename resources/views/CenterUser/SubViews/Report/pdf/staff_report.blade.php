@@ -1,15 +1,12 @@
 <!DOCTYPE html>
 <html>
-
 <head>
     <meta charset="utf-8" />
     <title>{{ __('locale.staff_report') }}</title>
-
     <style>
-        /* Force landscape orientation and remove default margins */
         @page {
             size: A4 landscape;
-            margin: 10px;
+            margin: 5px; /* Reduced margins */
         }
 
         * {
@@ -21,48 +18,43 @@
             padding: 0;
             margin: 0;
             font-family: sans-serif;
-            font-size: 9px; /* Reduced base font size */
+            font-size: 8px; 
         }
 
         h3 {
             text-align: center;
-            font-size: 14px;
-            margin-bottom: 5px;
+            font-size: 12px;
+            margin: 0 0 2px 0; /* Tight margins */
         }
 
         p {
             text-align: center;
-            margin-bottom: 8px;
-            font-size: 10px;
+            margin: 0 0 5px 0; /* Tight margins */
+            font-size: 9px;
         }
 
         table {
             width: 100%;
             border-collapse: collapse;
-            margin-right: auto;
-            margin-left: auto;
-            table-layout: fixed; /* Ensures columns don't expand too much */
+            margin: 0;
+            padding: 0;
         }
 
         table td,
         table th {
             border: 1px solid #000000;
-            font-size: 8px !important; /* Drastically reduced to fit columns */
-            padding: 2px 1px !important; /* Reduced padding to fit rows vertically */
+            font-size: 8px !important;
+            padding: 1px 1px !important; /* Minimal padding */
             text-align: center;
-            line-height: 1.1;
-            white-space: nowrap; /* Prevents names from wrapping and increasing row height */
-            overflow: hidden;
-            text-overflow: ellipsis;
+            line-height: 1 !important; /* Force tight line height */
+            white-space: nowrap; /* Prevents rows from getting tall */
         }
 
         th {
             background-color: #f8f9fa;
             font-weight: bold;
-            height: 20px;
         }
 
-        /* Prevent rows from splitting across pages */
         tr {
             page-break-inside: avoid;
         }
@@ -70,7 +62,9 @@
         tfoot td {
             background-color: #666 !important;
             color: #fff !important;
-            font-size: 7.5px !important; /* Slightly smaller for footers to fit */
+            font-size: 7.5px !important;
+            padding: 1px !important;
+            line-height: 1 !important;
         }
     </style>
 </head>
@@ -84,5 +78,4 @@
     @endif
     {!! $template !!}
 </body>
-
 </html>

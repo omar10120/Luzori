@@ -220,11 +220,11 @@ class StaffReportController extends Controller
             $options = [
                 'format' => 'A4',
                 'orientation' => 'landscape',
-                'margin_top' => 5, // Changed to 5mm for better printing
-                'margin_bottom' => 5,
-                'margin_left' => 5,
-                'margin_right' => 5,
-                'shrink_tables_to_fit' => 1, // Forces table to fit the page width
+                'margin_top' => 2, // Reduced from 5 to 2
+                'margin_bottom' => 2, // Reduced from 5 to 2
+                'margin_left' => 2,
+                'margin_right' => 2,
+                'shrink_tables_to_fit' => 1, 
             ];
 
             $pdf = Pdf::loadview('CenterUser.SubViews.Report.pdf.staff_report', compact(

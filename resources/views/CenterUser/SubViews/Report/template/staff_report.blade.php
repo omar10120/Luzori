@@ -1,7 +1,6 @@
 @php
     $fontFamily = App::getLocale() == 'ar' ? 'Cairo' : 'Poppins';
 @endphp
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&family=Poppins:wght@400;700&display=swap" rel="stylesheet">
 <style>
     .daily-report-table {
         width: 100%;
@@ -62,9 +61,8 @@
         }
     }
 </style>
-<br>
 
-<div class="table-responsive">
+<div class="table-responsive" style="margin: 0; padding: 0;">
     {{-- FIRST TABLE --}}
     @if (count($firstusers) > 0)
     <table class="table table-bordered">
@@ -105,8 +103,7 @@
                                 $firstusers_last_total_tips[$value->id] += $result['tips'][$date][$value->id];
                                 $firstusers_last_total[$value->id] += $result['price'][$date][$value->id];
                             @endphp
-                            <td>{{ number_format($result['price'][$date][$value->id], 2, '.', '') }}
-                            </td>
+                            <td>{{ number_format($result['price'][$date][$value->id], 2, '.', '') }}</td>
                         @endforeach
                     </tr>
                 @endforeach
@@ -114,40 +111,31 @@
         </tbody>
         <tfoot>
             <tr>
-                <td style="background-color: #666;color: #fff;text-align: center"><strong>{{ 'Total prices' }}</strong>
-                </td>
+                <td style="background-color: #666;color: #fff;text-align: center"><strong>{{ 'Total prices' }}</strong></td>
                 @foreach ($firstusers_last_total_price as $index => $value)
-                    <td style="background-color: #666;color: #fff;text-align: center"><strong>AED
-                            {{ number_format($value, 2, '.', '') }}</strong></td>
+                    <td style="background-color: #666;color: #fff;text-align: center"><strong>AED {{ number_format($value, 2, '.', '') }}</strong></td>
                 @endforeach
             </tr>
             <tr>
-                <td style="background-color: #666;color: #fff;text-align: center"><strong>{{ __('field.total_prices_5_percent') }}</strong>
-                </td>
+                <td style="background-color: #666;color: #fff;text-align: center"><strong>{{ __('field.total_prices_5_percent') }}</strong></td>
                 @foreach ($firstusers_last_total_price as $index => $value)
-                    <td style="background-color: #666;color: #fff;text-align: center"><strong>
-                            {{ round((float) $value * 0.05, 2) }}</strong></td>
+                    <td style="background-color: #666;color: #fff;text-align: center"><strong>{{ round((float) $value * 0.05, 2) }}</strong></td>
                 @endforeach
             </tr>
             <tr>
-                <td style="background-color: #666;color: #fff;text-align: center"><strong>{{ 'Total tips' }}</strong>
-                </td>
+                <td style="background-color: #666;color: #fff;text-align: center"><strong>{{ 'Total tips' }}</strong></td>
                 @foreach ($firstusers_last_total_tips as $index => $value)
-                    <td style="background-color: #666;color: #fff;text-align: center"><strong>AED
-                            {{ number_format($value, 2, '.', '') }}</strong></td>
+                    <td style="background-color: #666;color: #fff;text-align: center"><strong>AED {{ number_format($value, 2, '.', '') }}</strong></td>
                 @endforeach
             </tr>
             <tr>
-                <td style="background-color: #666;color: #fff;text-align: center"><strong>{{ __('field.total_tips_7_5_percent') }}</strong>
-                </td>
+                <td style="background-color: #666;color: #fff;text-align: center"><strong>{{ __('field.total_tips_7_5_percent') }}</strong></td>
                 @foreach ($firstusers_last_total_tips as $index => $value)
-                    <td style="background-color: #666;color: #fff;text-align: center"><strong>
-                            {{ round((float) $value * 0.925, 2) }}</strong></td>
+                    <td style="background-color: #666;color: #fff;text-align: center"><strong>{{ round((float) $value * 0.925, 2) }}</strong></td>
                 @endforeach
             </tr>
             <tr>
-                <td colspan="{{ count($firstusers) + 1 }}"
-                    style="background-color: #666;color: #fff;text-align: center">
+                <td colspan="{{ count($firstusers) + 1 }}" style="background-color: #666;color: #fff;text-align: center">
                     @php $footer_total = 0; @endphp
                     @foreach ($firstusers_last_total as $index => $value)
                         @php
@@ -163,11 +151,9 @@
     </table>
     @endif 
 
-    <br>
-
-    {{-- SECOND TABLE (Fixed: Wrapped with @if) --}}
+    {{-- SECOND TABLE --}}
     @if (count($secondusers) > 0)
-    <table class="table table-bordered">
+    <table class="table table-bordered" style="margin-top: 10px;">
         <thead>
             <tr>
                 <th style="width: 70px">{{ 'Date' }}</th>
@@ -184,9 +170,7 @@
                         @foreach ($secondusers as $index => $value)
                             @if (optional($vacationsWorkerIds)[$date])
                                 @if (in_array($value->id, $vacationsWorkerIds[$date]))
-                                    <td>
-                                        <span style="background-color: yellow">OFF</span>
-                                    </td>
+                                    <td><span style="background-color: yellow">OFF</span></td>
                                     @continue
                                 @endif
                             @endif
@@ -200,8 +184,7 @@
                                 $secondusers_last_total_tips[$value->id] += $result['tips'][$date][$value->id];
                                 $secondusers_last_total_price[$value->id] += $result['price'][$date][$value->id];
                             @endphp
-                            <td>{{ number_format($result['price'][$date][$value->id], 2, '.', '') }}
-                            </td>
+                            <td>{{ number_format($result['price'][$date][$value->id], 2, '.', '') }}</td>
                         @endforeach
                     </tr>
                 @endforeach
@@ -209,40 +192,31 @@
         </tbody>
         <tfoot>
             <tr>
-                <td style="background-color: #666;color: #fff;text-align: center"><strong>{{ 'Total Prices' }}</strong>
-                </td>
+                <td style="background-color: #666;color: #fff;text-align: center"><strong>{{ 'Total Prices' }}</strong></td>
                 @foreach ($secondusers_last_total_price as $index => $value)
-                    <td style="background-color: #666;color: #fff;text-align: center"><strong>AED
-                            {{ number_format($value, 2, '.', '') }}</strong></td>
+                    <td style="background-color: #666;color: #fff;text-align: center"><strong>AED {{ number_format($value, 2, '.', '') }}</strong></td>
                 @endforeach
             </tr>
             <tr>
-                <td style="background-color: #666;color: #fff;text-align: center"><strong>{{ __('field.total_prices_5_percent') }}</strong>
-                </td>
+                <td style="background-color: #666;color: #fff;text-align: center"><strong>{{ __('field.total_prices_5_percent') }}</strong></td>
                 @foreach ($secondusers_last_total_price as $index => $value)
-                    <td style="background-color: #666;color: #fff;text-align: center"><strong>
-                            {{ round((float) $value * 0.05, 2) }}</strong></td>
+                    <td style="background-color: #666;color: #fff;text-align: center"><strong>{{ round((float) $value * 0.05, 2) }}</strong></td>
                 @endforeach
             </tr>
             <tr>
-                <td style="background-color: #666;color: #fff;text-align: center"><strong>{{ 'Total tips' }}</strong>
-                </td>
+                <td style="background-color: #666;color: #fff;text-align: center"><strong>{{ 'Total tips' }}</strong></td>
                 @foreach ($secondusers_last_total_tips as $index => $value)
-                    <td style="background-color: #666;color: #fff;text-align: center"><strong>AED
-                            {{ number_format($value, 2, '.', '') }}</strong></td>
+                    <td style="background-color: #666;color: #fff;text-align: center"><strong>AED {{ number_format($value, 2, '.', '') }}</strong></td>
                 @endforeach
             </tr>
             <tr>
-                <td style="background-color: #666;color: #fff;text-align: center"><strong>{{ __('field.total_tips_7_5_percent') }}</strong>
-                </td>
+                <td style="background-color: #666;color: #fff;text-align: center"><strong>{{ __('field.total_tips_7_5_percent') }}</strong></td>
                 @foreach ($secondusers_last_total_tips as $index => $value)
-                    <td style="background-color: #666;color: #fff;text-align: center"><strong>
-                            {{ round((float) $value * 0.925, 2) }}</strong></td>
+                    <td style="background-color: #666;color: #fff;text-align: center"><strong>{{ round((float) $value * 0.925, 2) }}</strong></td>
                 @endforeach
             </tr>
             <tr>
-                <td colspan="{{ count($secondusers) + 1 }}"
-                    style="background-color: #666;color: #fff;text-align: center">
+                <td colspan="{{ count($secondusers) + 1 }}" style="background-color: #666;color: #fff;text-align: center">
                     @php $footer_total = 0; @endphp
                     @foreach ($secondusers_last_total as $index => $value)
                         @php
@@ -257,11 +231,10 @@
         </tfoot>
     </table>
     @endif
-    <br>
 
     {{-- THIRD TABLE --}}
     @if (count($restusers) > 0)
-        <table class="table table-bordered">
+        <table class="table table-bordered" style="margin-top: 10px;">
             <thead>
                 <tr>
                     <th style="width: 70px">{{ 'Date' }}</th>
@@ -278,9 +251,7 @@
                             @foreach ($restusers as $index => $value)
                                 @if (optional($vacationsWorkerIds)[$date])
                                     @if (in_array($value->id, $vacationsWorkerIds[$date]))
-                                        <td>
-                                            <span style="background-color: yellow">OFF</span>
-                                        </td>
+                                        <td><span style="background-color: yellow">OFF</span></td>
                                         @continue
                                     @endif
                                 @endif
@@ -298,17 +269,13 @@
             </tbody>
             <tfoot>
                 <tr>
-                    <td style="background-color: #666;color: #fff;text-align: center">
-                        <strong>{{ 'Total' }}</strong>
-                    </td>
+                    <td style="background-color: #666;color: #fff;text-align: center"><strong>{{ 'Total' }}</strong></td>
                     @foreach ($restusers_last_total as $index => $value)
-                        <td style="background-color: #666;color: #fff;text-align: center"><strong>AED
-                                {{ number_format($value, 2, '.', '') }}</strong></td>
+                        <td style="background-color: #666;color: #fff;text-align: center"><strong>AED {{ number_format($value, 2, '.', '') }}</strong></td>
                     @endforeach
                 </tr>
                 <tr>
-                    <td colspan="{{ count($restusers) + 1 }}"
-                        style="background-color: #666;color: #fff;text-align: center">
+                    <td colspan="{{ count($restusers) + 1 }}" style="background-color: #666;color: #fff;text-align: center">
                         @php $footer_total = 0; @endphp
                         @if (isset($restusers_last_total))
                             @foreach ($restusers_last_total as $index => $value)
