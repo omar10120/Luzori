@@ -9,6 +9,8 @@
         * {
             padding: 0;
             margin: 0;
+            -webkit-print-color-adjust: exact !important; /* Force PDF to print background colors */
+            print-color-adjust: exact !important;
         }
 
         body {
@@ -21,6 +23,9 @@
             border-collapse: collapse;
             margin-right: auto;
             margin-left: auto;
+            width: 100%; /* Ensure tables take full width for the footer totals */
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
         }
 
         table td,
