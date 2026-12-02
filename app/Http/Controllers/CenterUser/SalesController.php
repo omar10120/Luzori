@@ -586,35 +586,53 @@ class SalesController extends Controller
         if (!auth('center_user')->user()->can($can, 'center_api')) {
             return abort(403);
         }
-
+    
         $request->validate([
-            'worker_id' => 'nullable|exists:workers,id',
-            'tip' => 'nullable|numeric|min:0|max:200',
+            'tips' => 'nullable|array',
+            'tips.*.worker_id' => 'required|exists:workers,id',
+            'tips.*.tip' => 'required|numeric|min:0.01|max:200',
             'tax' => 'nullable|numeric|min:0',
         ]);
-
+    
         $cart = session('sales_cart', ['items' => []]);
-
         if (empty($cart['items'])) {
             return MyHelper::responseJSON('Cart is empty', Response::HTTP_BAD_REQUEST);
         }
-
-        // Update cart with payment info
-        $cart['worker_id'] = $request->worker_id;
-        $cart['tip'] = $request->tip ?? 0;
+    
+        // Normalize tips array
+        $tips = collect($request->input('tips', []))
+            ->filter(fn ($t) => !empty($t['worker_id']) && !empty($t['tip']))
+            ->map(fn ($t) => [
+                'worker_id' => (int) $t['worker_id'],
+                'tip' => round((float) $t['tip'], 2),
+            ])
+            ->values()
+            ->all();
+    
+        // Duplicate worker check
+        $workerIds = array_column($tips, 'worker_id');
+        if (count($workerIds) !== count(array_unique($workerIds))) {
+            return MyHelper::responseJSON(
+                __('field.duplicate_worker_tip') ?? 'You cannot add two tips for the same worker.',
+                Response::HTTP_UNPROCESSABLE_ENTITY
+            );
+        }
+    
+        $totalTip = array_sum(array_column($tips, 'tip'));
+    
+        $cart['tips'] = $tips;
+        $cart['tip'] = $totalTip; // backward-compat aggregate for legacy code paths
+        $cart['worker_id'] = !empty($tips) ? $tips[0]['worker_id'] : null; // legacy fallback
         $cart['tax'] = $request->tax ?? 0;
-
+    
         try {
             $sale = $this->salesService->processSale($cart);
-            Log::info('sale', [$sale]);
-
-            // Clear cart
+    
             session()->forget('sales_cart');
-
+    
             return MyHelper::responseJSON('redirect_to_home', Response::HTTP_CREATED, [
                 'redirect_url' => route('center_user.sales.index'),
                 'sale_id' => $sale->id,
-                // Always trigger print dialog after sale (HTML receipt → OS printer / thermal)
                 'print_url' => route('center_user.sales.print', ['id' => $sale->id, 'auto' => 1]),
             ]);
         } catch (\Exception $e) {
@@ -633,27 +651,52 @@ class SalesController extends Controller
             && !auth('center_user')->user()->can('SHOW_' . Str::upper($this->plural), 'center_api')) {
             return abort(403);
         }
-
-        $sale = Sale::with([
-            'client.media',
-            'branch.translation',
-            'worker',
-            'bookings.details.service.translation',
-            'bookings.details.worker',
-            'saleItems',
-        ])->findOrFail($id);
-
-        if (!$this->salesService->saleCanAddTip($sale)) {
-            return redirect()
-                ->route($this->indexRoute)
-                ->with('error', __('field.tip_already_added'));
+    
+        $sale = Sale::withTrashed()
+            ->with([
+                'client.media',
+                'branch.translation',
+                'worker' => fn ($q) => $q->withTrashed(),
+                'bookings' => fn ($q) => $q->withTrashed()->with([
+                    'details.service.translation',
+                    'details.worker' => fn ($w) => $w->withTrashed(),
+                ]),
+                'saleItems',
+                'tips.worker' => fn ($q) => $q->withTrashed(),
+            ])
+            ->findOrFail($id);
+    
+        // One-shot legacy migration so the form pre-fills old single-worker tips.
+        if ((float) $sale->tip > 0 && $sale->tips->isEmpty() && $sale->worker_id) {
+            \App\Models\SaleTip::create([
+                'sale_id'    => $sale->id,
+                'worker_id'  => $sale->worker_id,
+                'tip'        => $sale->tip,
+                'created_by' => auth('center_user')->id(),
+            ]);
+            $sale->load('tips.worker');
         }
-
-        $branchId = $sale->branch_id ?? auth('center_user')->user()->branch_id ?? null;
-        $workers = Worker::when($branchId && get_user_role() != 1, fn ($q) => $q->where('branch_id', $branchId))
+    
+        if (!$this->salesService->saleCanAddTip($sale)) {
+            return redirect()->route($this->indexRoute)->with('error', __('field.tip_already_added'));
+        }
+    
+        $branchId          = $sale->branch_id ?? auth('center_user')->user()->branch_id ?? null;
+        $existingWorkerIds = $sale->tips->pluck('worker_id')->filter()->unique()->all();
+    
+        // Include archived workers who already have a tip on this sale.
+        $workers = Worker::withTrashed()
+            ->when($branchId && get_user_role() != 1, function ($q) use ($branchId, $existingWorkerIds) {
+                $q->where(function ($inner) use ($branchId, $existingWorkerIds) {
+                    $inner->where('branch_id', $branchId);
+                    if (!empty($existingWorkerIds)) {
+                        $inner->orWhereIn('id', $existingWorkerIds);
+                    }
+                });
+            })
             ->orderBy('name')
-            ->get(['id', 'name', 'phone', 'is_center_user']);
-
+            ->get(['id', 'name', 'phone', 'is_center_user', 'branch_id', 'deleted_at']);
+    
         $bookingEmployees = [];
         $preferredWorkerId = null;
         foreach ($sale->bookings as $booking) {
@@ -667,15 +710,22 @@ class SalesController extends Controller
                 }
             }
         }
-
+    
+        // Existing tips, sorted so the editor is stable.
+        $existingTips = $sale->tips->sortBy('worker_id')->values();
+        if ($existingTips->isNotEmpty()) {
+            $preferredWorkerId = $existingTips->first()->worker_id;
+        }
+    
         $centerUser = auth('center_user')->user();
-        $menu = __('locale.' . $this->plural);
-        $menu_link = route($this->indexRoute);
-        $title = __('field.add_tip');
-
+        $menu       = __('locale.' . $this->plural);
+        $menu_link  = route($this->indexRoute);
+        $title      = $existingTips->isEmpty() ? __('field.add_tip') : __('field.edit_tip');
+    
         return view('CenterUser.SubViews.Sale.tip', compact(
             'sale',
             'workers',
+            'existingTips',
             'bookingEmployees',
             'preferredWorkerId',
             'centerUser',
@@ -695,21 +745,18 @@ class SalesController extends Controller
             && !auth('center_user')->user()->can('CREATE_' . Str::upper($this->plural), 'center_api')) {
             return abort(403);
         }
-
+    
         $request->validate([
-            'worker_id' => 'required|exists:workers,id', 
-            'tip' => 'required|numeric|min:0.01|max:200',
+            'tips'             => 'required|array|min:1',
+            'tips.*.worker_id' => 'required|exists:workers,id',
+            'tips.*.tip'       => 'required|numeric|min:0.01|max:800',
         ]);
-
-        $sale = Sale::with(['bookings.details'])->findOrFail($id);
-
+    
+        $sale = Sale::withTrashed()->findOrFail($id);
+    
         try {
-            $this->salesService->addTipToSale(
-                $sale,
-                (float) $request->tip,
-                $request->filled('worker_id') ? (int) $request->worker_id : null
-            );
-
+            $this->salesService->syncTipsForSale($sale, $request->input('tips', []));
+    
             return MyHelper::responseJSON(
                 __('admin.operation_done_successfully'),
                 Response::HTTP_OK,

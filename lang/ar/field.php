@@ -593,6 +593,19 @@ return [
     'between_0_200' => 'Between 0 and 200',
     'between_0_800' => 'Between 0 and 800',
     
+    'edit_tip' => 'تعديل البقشيش',
+    'add_another_employee' => 'إضافة بقشيش لموظف جديد',
+    'edit_tip'               => 'تعديل البقشيش',
+    'tips_per_worker'        => 'البقشيش لكل موظف',
+    'add_another_employee'   => 'إضافة موظف آخر للبقشيش',
+    'add_tip'                => 'إضافة بقشيش',
+    'update'                 => 'تحديث',
+    'Choose Worker'          => 'اختر الموظف',
+    'is_required'            => 'مطلوب',
+    'between_0_800'          => 'يجب أن يكون المبلغ بين 0 و 800'
+    
+    
+    
     
 
     

@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use App\Models\Booking;
 use App\Models\Branch;
 use App\Models\Sale;
+use App\Models\SaleTip;
 use App\Models\Setting;
 use App\Models\Worker;
 use App\Models\Vacation;
@@ -92,12 +93,12 @@ class TipsReportController extends Controller
             $firstusers_last_total = [];
             $firstusers_last_total_price = [];
             $firstusers_last_total_tips = [];
-            
+
             $secondusers = (clone $temp_users)->skip(16)->take(33)->get();
             $secondusers_last_total = [];
             $secondusers_last_total_price = [];
             $secondusers_last_total_tips = [];
-            
+
             // "Rest" starts at 49 (16 + 33).
             $restusers = (clone $temp_users)->skip(49)->take(PHP_INT_MAX)->get();
             $restusers_last_total = [];
@@ -123,7 +124,7 @@ class TipsReportController extends Controller
             $result = [];
             $memberShipCardsUsers = [];
             $discountUsers = [];
-            
+
             $days = cal_days_in_month(CAL_GREGORIAN, (int) $selected_month, (int) $selected_year);
             for ($i = 1; $i <= $days; $i++) {
                 $month = ($selected_month <= 9) ? "0" . $selected_month : $selected_month;
@@ -170,22 +171,68 @@ class TipsReportController extends Controller
                     }
                 }
 
-                // Tips from sales.tip + sales.worker_id (not booking_details)
-                $temp_sales_tips = Sale::query()
-                    ->whereYear('created_at', $selected_year)
-                    ->whereMonth('created_at', $selected_month)
-                    ->whereNotNull('worker_id')
-                    ->where('tip', '>', 0);
+                /*
+                |--------------------------------------------------------------------------
+                | NEW (post-patch): tips come from sale_tips
+                |--------------------------------------------------------------------------
+                | One row per worker. Bucket by the SALE's creation date (same as the
+                | old logic used sales.created_at), so tip history lines up with the
+                | day the sale was rung up.
+                */
+                $temp_sale_tips_new = SaleTip::query()
+                    ->join('sales', 'sales.id', '=', 'sale_tips.sale_id')
+                    ->whereYear('sales.created_at', $selected_year)
+                    ->whereMonth('sales.created_at', $selected_month)
+                    ->where('sale_tips.tip', '>', 0);
 
                 if ($branch_id_filter) {
-                    $temp_sales_tips->where('branch_id', $branch_id_filter);
+                    $temp_sale_tips_new->where('sales.branch_id', $branch_id_filter);
                 }
 
                 if (!empty($selected_worker)) {
-                    $temp_sales_tips->where('worker_id', $selected_worker);
+                    $temp_sale_tips_new->where('sale_tips.worker_id', $selected_worker);
                 }
 
-                foreach ($temp_sales_tips->get(['worker_id', 'tip', 'created_at']) as $sale) {
+                foreach ($temp_sale_tips_new->get([
+                    'sale_tips.worker_id',
+                    'sale_tips.tip',
+                    'sales.created_at as sale_created_at',
+                ]) as $saleTip) {
+                    $sale_date_str = Carbon::parse($saleTip->sale_created_at)->format('Y-m-d');
+                    if (!isset($result['tips'][$sale_date_str][$saleTip->worker_id])) {
+                        continue;
+                    }
+                    $result['tips'][$sale_date_str][$saleTip->worker_id] += (float) $saleTip->tip;
+                }
+
+                /*
+                |--------------------------------------------------------------------------
+                | LEGACY (pre-patch): tips still stored on sales.worker_id + sales.tip
+                |--------------------------------------------------------------------------
+                | Kept so historical records that predate the sale_tips table still
+                | appear in the report. whereNotExists prevents double-counting on any
+                | sale that has BOTH a legacy sales.worker_id AND sale_tips rows.
+                */
+                $temp_sales_tips_legacy = Sale::query()
+                    ->whereYear('created_at', $selected_year)
+                    ->whereMonth('created_at', $selected_month)
+                    ->whereNotNull('worker_id')
+                    ->where('tip', '>', 0)
+                    ->whereNotExists(function ($q) {
+                        $q->select(DB::raw(1))
+                            ->from('sale_tips')
+                            ->whereColumn('sale_tips.sale_id', 'sales.id');
+                    });
+
+                if ($branch_id_filter) {
+                    $temp_sales_tips_legacy->where('branch_id', $branch_id_filter);
+                }
+
+                if (!empty($selected_worker)) {
+                    $temp_sales_tips_legacy->where('worker_id', $selected_worker);
+                }
+
+                foreach ($temp_sales_tips_legacy->get(['worker_id', 'tip', 'created_at']) as $sale) {
                     $sale_date_str = Carbon::parse($sale->created_at)->format('Y-m-d');
                     if (!isset($result['tips'][$sale_date_str][$sale->worker_id])) {
                         continue;
@@ -242,7 +289,7 @@ class TipsReportController extends Controller
                 ), [], $options);
                 return $pdf->stream('tips_report.pdf');
             }
-            
+
             if (isset($request->is_print)) {
                 $options = [
                     'format' => [80, 160],

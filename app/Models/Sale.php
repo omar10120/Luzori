@@ -105,5 +105,17 @@ class Sale extends Model
     {
         return self::splitInclusiveVat($this->inclusiveAmount());
     }
+    public function tips(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(SaleTip::class);
+    }
+    public function totalTip(): float
+    {
+        if ($this->relationLoaded('tips') && $this->tips->isNotEmpty()) {
+            return round((float) $this->tips->sum('tip'), 2);
+        }
+
+        return (float) ($this->tip ?? 0);
+    }
 }
 

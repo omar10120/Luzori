@@ -78,33 +78,41 @@ html, body, table, th, td, tr, button, input, select, textarea, label, div, span
                                 </div>
                             @endif
 
-                            <!-- Worker Selection (for tip) -->
+                           <!-- Multiple Tips (one per worker) -->
                             <div class="row mb-3">
                                 <div class="col-md-12">
-                                    <label for="worker_id" class="form-label">
-                                        {{ __('field.worker') }}
-                                        <small class="text-muted">({{ __('field.tip_will_be_for_this_worker') }})</small>
+                                    <label class="form-label d-flex justify-content-between align-items-center">
+                                        <span>{{ __('field.tips') ?? 'Tips' }}</span>
+                                        <button type="button" class="btn btn-sm btn-outline-primary" id="add-tip-row-btn">
+                                            <i class="ti ti-plus me-1"></i> {{ __('field.add') ?? 'Add' }}
+                                        </button>
                                     </label>
-                                    <select class="select2 form-control" id="worker_id" name="worker_id">
-                                        <option value="">{{ __('field.Choose Worker') }}</option>
-                                        @foreach ($workers as $worker)
-                                            <option value="{{ $worker->id }}" 
-                                                {{ isset($cart['worker_id']) && $cart['worker_id'] == $worker->id ? 'selected' : '' }}>
-                                                {{ $worker->name }} - {{ $worker->phone }} {{ $worker->is_center_user ? '('. ($centerUser->name ?? '') .' - reception)' : '' }} 
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                            </div>
-
-                            <!-- Tip -->
-                            <div class="row mb-3">
-                                <div class="col-md-12">
-                                    <label for="tip" class="form-label">
-                                        {{ __('field.tip') }} ({{ __('field.between_0_200') }})
-                                    </label>
-                                    <input type="number" class="form-control" id="tip" name="tip" 
-                                        value="{{ $cart['tip'] ?? 0 }}" min="0" max="800" step="0.01">
+                                    <div id="tips-repeater">
+                                        <!-- Default empty row -->
+                                        <div class="tip-row row g-2 mb-2 align-items-center" data-tip-row>
+                                            <div class="col-md-6">
+                                                <select class="select2 form-control tip-worker-select w-100" name="tips[0][worker_id]">
+                                                    <option value="">{{ __('field.Choose Worker') }}</option>
+                                                    @foreach ($workers as $worker)
+                                                        <option value="{{ $worker->id }}">
+                                                            {{ $worker->name }} - {{ $worker->phone }}
+                                                            {{ $worker->is_center_user ? '(' . ($centerUser->name ?? '') . ' - reception)' : '' }}
+                                                        </option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <div class="d-flex gap-2">
+                                                    <input type="number" class="form-control tip-amount-input" name="tips[0][tip]"
+                                                        placeholder="{{ __('field.tip') }}" step="0.01" min="0" max="200">
+                                                    <button type="button" class="btn btn-outline-danger remove-tip-row-btn" style="display:none;">
+                                                        <i class="ti ti-trash"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="text-danger mt-1" id="tips-error" style="display:none;"></div>
                                 </div>
                             </div>
 
@@ -247,11 +255,10 @@ html, body, table, th, td, tr, button, input, select, textarea, label, div, span
                                     }
                                 }
                             }
-                            $tip = isset($cart['tip']) ? (float)$cart['tip'] : 0;
                             $vatSplit = \App\Models\Sale::splitInclusiveVat($subtotal);
                             $netSubtotal = $vatSplit['subtotal'];
                             $vat = $vatSplit['vat'];
-                            $total = $vatSplit['inclusive'] + $tip;
+                            $total = $vatSplit['inclusive']; // Tip will be added via JS
                         @endphp
                         <div class="d-flex justify-content-between mb-2">
                             <span>{{ __('field.subtotal') }}:</span>
@@ -263,7 +270,7 @@ html, body, table, th, td, tr, button, input, select, textarea, label, div, span
                         </div>
                         <div class="d-flex justify-content-between mb-2">
                             <span>{{ __('field.tip') }}:</span>
-                            <strong id="summary-tip">{{ number_format($tip, 2) }} {{ get_currency() }}</strong>
+                            <strong id="summary-tip">0.00 {{ get_currency() }}</strong>
                         </div>
                         <hr>
                         <div class="d-flex justify-content-between mb-3">
@@ -293,44 +300,116 @@ html, body, table, th, td, tr, button, input, select, textarea, label, div, span
 
     <script>
         $(document).ready(function() {
-            // Calculate totals
+            let tipRowIndex = 1;
+            const baseTotal = {{ number_format($total, 2, '.', '') }};
+
+            // Initialize Select2 on the first row
+            $('.tip-worker-select').select2({ width: '100%' });
+
+            // Calculate totals based on all tip inputs
             function calculateTotals() {
-                const goods = {{ number_format($subtotal, 2, '.', '') }};
-                const tip = parseFloat($('#tip').val()) || 0;
-                const vat = Math.round(goods * 5) / 100;
-                const net = Math.round((goods - vat) * 100) / 100;
-                const total = Math.round((goods + tip) * 100) / 100;
-
-                $('#summary-subtotal').text(net.toFixed(2) + ' {{ get_currency() }}');
-                $('#summary-tax').text(vat.toFixed(2) + ' {{ get_currency() }}');
+                let tip = 0;
+                $('.tip-amount-input').each(function() {
+                    tip += parseFloat($(this).val()) || 0;
+                });
+                
+                const newTotal = baseTotal + tip;
                 $('#summary-tip').text(tip.toFixed(2) + ' {{ get_currency() }}');
-                $('#summary-total').text(total.toFixed(2) + ' {{ get_currency() }}');
+                $('#summary-total').text(newTotal.toFixed(2) + ' {{ get_currency() }}');
             }
-            
-            // Initialize totals on page load
-            calculateTotals();
 
-            // Update totals when the tip changes
-            $('#tip').on('input', calculateTotals);
+            // Update totals when any tip input changes
+            $(document).on('input', '.tip-amount-input', calculateTotals);
+
+            // Add new tip row
+            $('#add-tip-row-btn').on('click', function() {
+                const html = `
+                    <div class="tip-row row g-2 mb-2 align-items-center" data-tip-row>
+                        <div class="col-md-6">
+                            <select class="select2 form-control tip-worker-select w-100" name="tips[${tipRowIndex}][worker_id]">
+                                <option value="">{{ __('field.Choose Worker') }}</option>
+                                @foreach ($workers as $worker)
+                                    <option value="{{ $worker->id }}">
+                                        {{ $worker->name }} - {{ $worker->phone }}
+                                        {{ $worker->is_center_user ? '(' . ($centerUser->name ?? '') . ' - reception)' : '' }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="d-flex gap-2">
+                                <input type="number" class="form-control tip-amount-input" name="tips[${tipRowIndex}][tip]"
+                                    placeholder="{{ __('field.tip') }}" step="0.01" min="0" max="200">
+                                <button type="button" class="btn btn-outline-danger remove-tip-row-btn">
+                                    <i class="ti ti-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>`;
+                
+                const $row = $(html);
+                $('#tips-repeater').append($row);
+                $row.find('.tip-worker-select').select2({ width: '100%' });
+                
+                updateRemoveButtons();
+                tipRowIndex++;
+            });
+
+            // Remove tip row
+            $(document).on('click', '.remove-tip-row-btn', function() {
+                $(this).closest('.tip-row').remove();
+                updateRemoveButtons();
+                calculateTotals(); // recalculate after removal
+            });
+
+            function updateRemoveButtons() {
+                const rows = $('#tips-repeater .tip-row');
+                // Hide remove button if only 1 row left
+                rows.find('.remove-tip-row-btn').toggle(rows.length > 1);
+            }
 
             // Process Payment
             $('#processPaymentBtn').on('click', function() {
-                const tip = parseFloat($('#tip').val()) || 0;
-                const workerId = $('#worker_id').val();
+                const tips = [];
+                let hasError = false;
 
-                // ✅ STRICT VALIDATION: If there is a tip, a worker MUST be selected
-                if (tip > 0 && (!workerId || workerId === '')) {
-                    if (typeof toastr !== 'undefined') {
-                        toastr.error('{{ __("field.worker") }} is required when adding a tip.');
+                $('#tips-repeater .tip-row').each(function() {
+                    const workerId = $(this).find('.tip-worker-select').val();
+                    const amount = parseFloat($(this).find('.tip-amount-input').val()) || 0;
+
+                    // Skip entirely empty rows
+                    if (!workerId && amount <= 0) return;
+
+                    if (!workerId) {
+                        hasError = true;
+                        $(this).find('.tip-worker-select').next('.select2-container').find('.select2-selection').css('border-color', '#dc3545');
+                        return;
                     }
-                    // Highlight the Select2 dropdown
-                    $('#worker_id').next('.select2-container').find('.select2-selection').css('border-color', '#dc3545');
-                    $('#worker_id').select2('open');
-                    return false; // Stop the AJAX request
-                } else {
-                    // Reset border
-                    $('#worker_id').next('.select2-container').find('.select2-selection').css('border-color', '#e5ddd2');
+
+                    if (amount <= 0) {
+                        hasError = true;
+                        $(this).find('.tip-amount-input').addClass('is-invalid');
+                        return;
+                    }
+
+                    tips.push({ worker_id: workerId, tip: amount });
+                });
+
+                if (hasError) {
+                    $('#tips-error').text('{{ __("field.please_fill_tip_and_worker") ?? "Please select a worker and enter an amount for each tip." }}').show();
+                    return;
                 }
+
+                // Duplicate worker check
+                const workerIds = tips.map(t => t.worker_id);
+                if (new Set(workerIds).size !== workerIds.length) {
+                    if (typeof toastr !== 'undefined') {
+                        toastr.error('{{ __("field.duplicate_worker_tip") ?? "You cannot add two tips for the same worker." }}');
+                    }
+                    return;
+                }
+
+                $('#tips-error').hide();
 
                 const $btn = $(this);
                 const originalHtml = $btn.html();
@@ -341,18 +420,15 @@ html, body, table, th, td, tr, button, input, select, textarea, label, div, span
                     type: 'POST',
                     data: {
                         _token: '{{ csrf_token() }}',
-                        worker_id: workerId, // Send the validated ID
-                        tip: tip
+                        tips: tips // Send the array of tips
                     },
                     success: function(response) {
                         if (response.message === 'redirect_to_home') {
                             const result = response.data || {};
                             const redirectUrl = result.redirect_url || response.data;
                             if (result.print_url) {
-                                // Open receipt in a new tab so the OS print dialog can target the thermal printer
                                 const printWin = window.open(result.print_url, '_blank');
                                 if (!printWin) {
-                                    // Popup blocked — fallback to hidden iframe
                                     const printFrame = document.createElement('iframe');
                                     printFrame.style.position = 'fixed';
                                     printFrame.style.width = '0';
@@ -362,9 +438,7 @@ html, body, table, th, td, tr, button, input, select, textarea, label, div, span
                                     document.body.appendChild(printFrame);
                                     setTimeout(function () { printFrame.remove(); }, 15000);
                                 }
-                                setTimeout(function () {
-                                    window.location.href = redirectUrl;
-                                }, 800);
+                                setTimeout(function () { window.location.href = redirectUrl; }, 800);
                             } else {
                                 window.location.href = redirectUrl;
                             }

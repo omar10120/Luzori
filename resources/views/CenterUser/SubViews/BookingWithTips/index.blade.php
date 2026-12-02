@@ -48,7 +48,7 @@
                                 <div class="mb-1">
                                     <label for="tip" class="form-label">{{ __('field.tip') }} <span class="text-danger">*</span></label>
                                     <small class="text-muted">{{__('general.enter_the_tip_amount')}}</small>
-                                        ({{ __('field.between_0_200') }})</label>
+                                        ({{ __('field.between_0_800') }})</label>
                                     <input type="number" class="form-control" name="tip" id="tip">
                                 </div>
                             </div>

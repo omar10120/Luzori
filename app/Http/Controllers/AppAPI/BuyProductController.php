@@ -329,7 +329,7 @@ class BuyProductController extends Controller
                     'tax'        => $vatSplit['vat'],
                     'tip'        => 0,
                     'total'      => $vatSplit['inclusive'],
-                    'worker_id'  => $workerId,
+                    // 'worker_id'  => $workerId,
                     'client_id'  => $tenantUser->id,
                     'branch_id'  => $branchId,
                     'created_by' => $tenantUser->id,

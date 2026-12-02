@@ -18,6 +18,8 @@ use App\Models\UserPackage;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 use niklasravnsborg\LaravelPdf\Facades\Pdf;
+use App\Models\SaleTip;
+use Illuminate\Support\Facades\DB;
 
 class DailyReportController extends Controller
 {
@@ -426,19 +428,58 @@ class DailyReportController extends Controller
             }
 
             // Tips from sales.tip + sales.worker_id (not booking_details)
-            $temp_sales_tips = Sale::query()
-                ->whereRaw('DATE(created_at)="' . $date . '"')
-                ->whereNotNull('worker_id')
-                ->where('tip', '>', 0);
+          /*
+|--------------------------------------------------------------------------
+| NEW (post-patch): tips come from sale_tips
+|--------------------------------------------------------------------------
+| One row per worker. Joined with sales for the sale-date + branch filter
+| so a sale created today still shows on today's report regardless of
+| when addTipToSale() was called.
+*/
+$temp_sale_tips_new = SaleTip::query()
+->join('sales', 'sales.id', '=', 'sale_tips.sale_id')
+->whereRaw('DATE(sales.created_at)="' . $date . '"')
+->where('sale_tips.tip', '>', 0);
+
+if ($branch_id_filter) {
+$temp_sale_tips_new->where('sales.branch_id', $branch_id_filter);
+}
+
+foreach ($temp_sale_tips_new->get(['sale_tips.worker_id', 'sale_tips.tip']) as $saleTip) {
+if (isset($users_with_tips[$saleTip->worker_id])) {
+    $users_with_tips[$saleTip->worker_id][] = (float) $saleTip->tip;
+}
+}
+
+            /*
+            |--------------------------------------------------------------------------
+            | LEGACY (pre-patch): tips still stored on sales.worker_id + sales.tip
+            |--------------------------------------------------------------------------
+            | Kept so historical records that predate the sale_tips table still
+            | appear in reports.
+            |
+            | whereNotExists('sale_tips') prevents double-counting on any sale that
+            | has BOTH a legacy sales.worker_id AND a sale_tips entry (e.g. a pre-
+            | patch sale that later received addTipToSale()).
+            */
+            $temp_sales_tips_legacy = Sale::query()
+            ->whereRaw('DATE(created_at)="' . $date . '"')  
+            ->whereNotNull('worker_id')
+            ->where('tip', '>', 0)
+            ->whereNotExists(function ($q) {
+                $q->select(DB::raw(1))
+                    ->from('sale_tips')
+                    ->whereColumn('sale_tips.sale_id', 'sales.id');
+            });
 
             if ($branch_id_filter) {
-                $temp_sales_tips->where('branch_id', $branch_id_filter);
+            $temp_sales_tips_legacy->where('branch_id', $branch_id_filter);
             }
 
-            foreach ($temp_sales_tips->get(['worker_id', 'tip']) as $sale) {
-                if (isset($users_with_tips[$sale->worker_id])) {
-                    $users_with_tips[$sale->worker_id][] = (float) $sale->tip;
-                }
+            foreach ($temp_sales_tips_legacy->get(['worker_id', 'tip']) as $sale) {
+            if (isset($users_with_tips[$sale->worker_id])) {
+                $users_with_tips[$sale->worker_id][] = (float) $sale->tip;
+            }
             }
 
             $temp_BuyProduct = BuyProduct::query()

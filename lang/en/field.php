@@ -602,6 +602,15 @@ return [
     'otp_channel_help' => 'otp channel help',
     'between_0_200' => 'Between 0 and 200',
     'between_0_800' => 'Between 0 and 800',
-
+    'edit_tip' => 'Edit tips',
+    'add_another_employee' => 'Add another employee tip',
+    'edit_tip'               => 'Edit Tip',
+    'tips_per_worker'        => 'Tips per worker',
+    'add_another_employee'   => 'Add another employee tip',
+    'add_tip'                => 'Add Tip',
+    'update'                 => 'Update',
+    'Choose Worker'          => 'Choose Worker',
+    'is_required'            => 'is required',
+    'between_0_800'          => 'Amount must be between 0 and 800'
 
 ];

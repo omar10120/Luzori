@@ -136,13 +136,55 @@
             border-radius: 10px;
             font-weight: 600;
         }
+
+        /* ── Multi-row tip editor ── */
+        .lz-tip-page .tip-row {
+            background: #fff;
+            border: 1px solid #efe6d8;
+            border-radius: 12px;
+            padding: 0.85rem;
+            margin-bottom: 0.6rem;
+        }
+        .lz-tip-page .tip-row .form-control {
+            min-height: 40px;
+        }
+        .lz-tip-page .tip-row .btn-remove-tip-row {
+            width: 100%;
+            height: 40px;
+            border-radius: 10px;
+            background: #fbeaea;
+            border: 1px solid #f2c9c9;
+            color: #a22b2b;
+            font-weight: 700;
+        }
+        .lz-tip-page .tip-row .btn-remove-tip-row:hover {
+            background: #f7d6d6;
+            color: #7a1c1c;
+        }
+        
     </style>
 @endsection
 
 @section('content')
     @php
         $currency = trim((string) get_currency());
+        $renderWorkerOptions = function ($selectedId = null) use ($workers, $centerUser) {
+            $html = '<option value="">' . e(__('field.Choose Worker')) . '</option>';
+            foreach ($workers as $worker) {
+                $sel   = ((int) $selectedId === (int) $worker->id) ? 'selected' : '';
+                $label = $worker->name . ' - ' . $worker->phone;
+                if ($worker->is_center_user) {
+                    $label .= ' (' . e($centerUser->name ?? '') . ' - reception)';
+                }
+                if (!empty($worker->deleted_at)) {
+                    $label .= ' (archived)';
+                }
+                $html .= '<option value="' . (int) $worker->id . '" ' . $sel . '>' . e($label) . '</option>';
+            }
+            return $html;
+        };
     @endphp
+
     <div class="luzori-page lz-tip-page">
         @include('CenterUser.Components.breadcrumbs')
 
@@ -182,31 +224,57 @@
                             </div>
                         @endif
 
-                        <form id="tipForm">
+                        <form id="tipForm" autocomplete="off">
                             @csrf
 
-                            <div class="mb-3">
-                                <label for="worker_id" class="lz-field-label">
-                                    {{ __('field.worker') }} <span class="text-danger">*</span>
+                            <div class="mb-2">
+                                <label class="lz-field-label">
+                                    {{ __('field.tips_per_worker') ?? 'Tips per worker' }}
+                                    <span class="text-danger">*</span>
                                 </label>
-                                <!-- Added 'required' here -->
-                                <select class="select2 form-control" id="worker_id" name="worker_id" required>
-                                    <option value="">{{ __('field.Choose Worker') }}</option>
-                                    @foreach ($workers as $worker)
-                                        <option value="{{ $worker->id }}" @selected((int) $preferredWorkerId === (int) $worker->id)>
-                                            {{ $worker->name }} - {{ $worker->phone }}
-                                            {{ $worker->is_center_user ? '(' . ($centerUser->name ?? '') . ' - reception)' : '' }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
 
-                            <div class="mb-1">
-                                <label for="tip" class="lz-field-label">
-                                    {{ __('field.tip') }} ({{ __('field.between_0_800') }})
-                                </label>
-                                <input type="number" class="form-control" id="tip" name="tip"
-                                       value="0" min="0.01" max="800" step="0.01" required>
+                                <div id="tipRows">
+                                    @php
+                                        $rows = old('tips', $existingTips->map(fn ($t) => [
+                                            'worker_id' => $t->worker_id,
+                                            'tip'       => (float) $t->tip,
+                                        ])->all());
+                                        if (empty($rows)) {
+                                            $rows = [[ 'worker_id' => $preferredWorkerId ?? '', 'tip' => 0 ]];
+                                        }
+                                    @endphp
+
+                                    @foreach($rows as $i => $row)
+                                        <div class="tip-row" data-index="{{ $i }}">
+                                            <div class="row g-2 align-items-end">
+                                                <div class="col-md-7">
+                                                    <select class="form-control worker-select"
+                                                            name="tips[{{ $i }}][worker_id]" required>
+                                                        {!! $renderWorkerOptions($row['worker_id'] ?? null) !!}
+                                                    </select>
+                                                </div>
+                                                <div class="col-md-4">
+                                                    <input type="number" class="form-control tip-input"
+                                                           name="tips[{{ $i }}][tip]"
+                                                           value="{{ number_format((float) ($row['tip'] ?? 0), 2, '.', '') }}"
+                                                           min="0.01" max="800" step="0.01" required>
+                                                </div>
+                                                <div class="col-md-1">
+                                                    <button type="button" class="btn-remove-tip-row"
+                                                            title="{{ __('general.delete') }}">
+                                                        <i class="ti ti-trash"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
+
+                                <button type="button" id="addTipRow" class="btn btn-sm btn-luzori-primary mt-2">
+                                    <i class="ti ti-plus me-1"></i>
+                                    {{ __('field.add_another_employee') ?? 'Add another employee tip' }}
+                                </button>
+                          
                             </div>
                         </form>
                     </div>
@@ -243,6 +311,7 @@
 
                         @php
                             $vatSplit = $sale->vatBreakdown();
+                            $goodsBase = (float) $sale->inclusiveAmount();
                         @endphp
                         <div class="lz-summary-row mt-3">
                             <span>{{ __('field.subtotal') }}</span>
@@ -265,7 +334,7 @@
 
                         <button type="button" class="btn btn-luzori-primary w-100 mt-3" id="saveTipBtn">
                             <i class="ti ti-check me-1"></i>
-                            {{ __('field.add_tip') }}
+                            {{ $existingTips->isEmpty() ? __('field.add_tip') : __('general.update') }}
                         </button>
                     </div>
                 </div>
@@ -282,72 +351,188 @@
     @vite('resources/assets/js/forms-selects.js')
 
     <script>
-        $(document).ready(function() {
-            const goods = {{ number_format($sale->inclusiveAmount(), 2, '.', '') }};
+        $(document).ready(function () {
+            const goods    = {{ number_format((float) $sale->inclusiveAmount(), 2, '.', '') }};
             const currency = @json($currency);
 
-            function calculateTotals() {
-                const tip = parseFloat($('#tip').val()) || 0;
-                const total = goods + tip;
-                $('#summary-tip').text(tip.toFixed(2) + ' ' + currency);
-                $('#summary-total').text(total.toFixed(2) + ' ' + currency);
+            // Worker options as JSON so we can build new rows dynamically.
+            const workerOptions = @json(
+                $workers->map(fn ($w) => [
+                    'id'    => (int) $w->id,
+                    'label' => $w->name . ' - ' . $w->phone
+                        . ($w->is_center_user ? ' (' . ($centerUser->name ?? '') . ' - reception)' : '')
+                        . (!empty($w->deleted_at) ? ' (archived)' : ''),
+                ])->values()
+            );
+
+            function buildWorkerOptions(selectedId) {
+                let html = '<option value="">' + @json(__('field.Choose Worker')) + '</option>';
+                for (const w of workerOptions) {
+                    const sel = (parseInt(selectedId, 10) === w.id) ? 'selected' : '';
+                    html += `<option value="${w.id}" ${sel}>${w.label}</option>`;
+                }
+                return html;
             }
 
-            $('#tip').on('input', calculateTotals);
-            calculateTotals();
-
-            $('#saveTipBtn').on('click', function(e) {
-                e.preventDefault();
-                
-                const tip = parseFloat($('#tip').val()) || 0;
-                if (tip <= 0) {
-                    if (typeof toastr !== 'undefined') {
-                        toastr.error(@json(__('field.tip_required')));
-                    }
-                    return;
-                }
-
-                // ✅ STRICT VALIDATION: Check if worker is selected
-                const workerId = $('#worker_id').val();
-                if (!workerId || workerId === '') {
-                    if (typeof toastr !== 'undefined') {
-                        toastr.error('{{ __("field.worker") }} is required when adding a tip.');
-                    }
-                    // Turn Select2 border red to show error
-                    $('#worker_id').next('.select2-container').find('.select2-selection').css('border-color', '#dc3545');
-                    $('#worker_id').select2('open');
-                    return;
-                } else {
-                    // Reset border
-                    $('#worker_id').next('.select2-container').find('.select2-selection').css('border-color', '#e5ddd2');
-                }
-
-                const $btn = $(this);
-                const originalHtml = $btn.html();
-                $btn.prop('disabled', true).html('<i class="ti ti-loader-2 me-1"></i>{{ __('admin.sending') }}');
-
-                $.ajax({
-                    url: '{{ route("center_user.sales.tip.store", ["id" => $sale->id]) }}',
-                    type: 'POST',
-                    data: {
-                        _token: '{{ csrf_token() }}',
-                        worker_id: workerId, // Send the validated ID
-                        tip: tip
-                    },
-                    success: function(response) {
-                        if (typeof toastr !== 'undefined') {
-                            toastr.success(response.message || '{{ __('general.success') }}');
-                        }
-                        window.location.href = response.data || '{{ route("center_user.sales.index") }}';
-                    },
-                    error: function(xhr) {
-                        if (typeof toastr !== 'undefined') {
-                            toastr.error(xhr.responseJSON?.message || '{{ __('general.error') }}');
-                        }
-                        $btn.prop('disabled', false).html(originalHtml);
-                    }
+            function nextIndex() {
+                let max = -1;
+                $('.tip-row').each(function () {
+                    const $sel = $(this).find('.worker-select');
+                    const m = ($sel.attr('name') || '').match(/tips\[(\d+)\]/);
+                    if (m) max = Math.max(max, parseInt(m[1], 10));
                 });
+                return max + 1;
+            }
+
+            function updateTotals() {
+                let totalTip = 0;
+                $('.tip-input').each(function () {
+                    totalTip += parseFloat($(this).val()) || 0;
+                });
+                $('#summary-tip').text(totalTip.toFixed(2) + ' ' + currency);
+                $('#summary-total').text((goods + totalTip).toFixed(2) + ' ' + currency);
+            }
+
+            // Initial total
+            updateTotals();
+
+            // Add a fresh empty row
+            $('#addTipRow').on('click', function () {
+                const i = nextIndex();
+                const html = `
+                    <div class="tip-row" data-index="${i}">
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-7">
+                                <select class="form-control worker-select"
+                                        name="tips[${i}][worker_id]" required>
+                                    ${buildWorkerOptions(null)}
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <input type="number" class="form-control tip-input"
+                                       name="tips[${i}][tip]"
+                                       value="0" min="0.01" max="800" step="0.01" required>
+                            </div>
+                            <div class="col-md-1">
+                                <button type="button" class="btn-remove-tip-row"
+                                        title="{{ __('general.delete') }}">
+                                    <i class="ti ti-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>`;
+                $('#tipRows').append(html);
+                updateTotals();
             });
+
+            // Remove a row (never leave the list empty)
+            $(document).on('click', '.btn-remove-tip-row', function () {
+                if ($('#tipRows .tip-row').length <= 1) {
+                    // Reset last row instead of deleting it
+                    const $row = $(this).closest('.tip-row');
+                    $row.find('.worker-select').val('');
+                    $row.find('.tip-input').val('0');
+                } else {
+                    $(this).closest('.tip-row').remove();
+                }
+                updateTotals();
+            });
+
+            // Live total
+            $(document).on('input change', '.tip-input', updateTotals);
+
+            // Submit
+            $('#saveTipBtn').on('click', function (e) {
+    e.preventDefault();
+
+    const $btn = $(this);
+    const originalHtml = $btn.html();
+
+    const tips = [];
+    let hasError = false;
+    const seen  = new Set();
+
+    $('.tip-row').each(function () {
+        const workerId = $(this).find('.worker-select').val();
+        const tip      = parseFloat($(this).find('.tip-input').val()) || 0;
+
+        if (!workerId && tip === 0) return; // skip empty rows
+
+        if (!workerId) {
+            hasError = true;
+            if (typeof toastr !== 'undefined') toastr.error('{{ __("field.worker") }} is required.');
+            return false;
+        }
+        if (tip <= 0) {
+            hasError = true;
+            if (typeof toastr !== 'undefined') toastr.error(@json(__('field.tip_required')));
+            return false;
+        }
+        if (tip > 800) {
+            hasError = true;
+            if (typeof toastr !== 'undefined') toastr.error(@json(__('field.between_0_800')));
+            return false;
+        }
+        if (seen.has(workerId)) {
+            hasError = true;
+            if (typeof toastr !== 'undefined') toastr.error(@json(__('field.worker')) + ' duplicated.');
+            return false;
+        }
+        seen.add(workerId);
+
+        tips.push({ worker_id: parseInt(workerId, 10), tip: tip });
+    });
+
+    if (hasError) return;
+
+    if (tips.length === 0) {
+        if (typeof toastr !== 'undefined') toastr.error(@json(__('field.tip_required')));
+        return;
+    }
+
+    $btn.prop('disabled', true).html('<i class="ti ti-loader-2 me-1"></i>{{ __('admin.sending') }}');
+
+    $.ajax({
+        url: '{{ route("center_user.sales.tip.store", ["id" => $sale->id]) }}',
+        type: 'POST',
+        data: {
+            _token: '{{ csrf_token() }}',
+            tips: tips,
+        },
+        success: function (response) {
+            if (typeof toastr !== 'undefined') {
+                try {
+                    toastr.success(response.message || '{{ __('general.success') }}');
+                } catch (err) {
+                    console.warn('toastr error', err);
+                }
+            }
+
+            // Delay redirect slightly so the toast is visible.
+            setTimeout(function () {
+                window.location.href = response.data || '{{ route("center_user.sales.index") }}';
+            }, 300);
+        },
+        error: function (xhr) {
+            if (typeof toastr !== 'undefined') {
+                try {
+                    const msg = xhr.responseJSON?.message
+                        || (xhr.responseJSON?.errors
+                            ? Object.values(xhr.responseJSON.errors).flat().join('\n')
+                            : '{{ __('general.error') }}');
+                    toastr.error(msg);
+                } catch (err) {
+                    console.warn('toastr error', err);
+                }
+            }
+        },
+        complete: function () {
+            // ALWAYS reset the button — even if the redirect is blocked
+            // (e.g. by a beforeunload prompt) or toastr throws.
+            $btn.prop('disabled', false).html(originalHtml);
+        }
+    });
+});
         });
     </script>
 @endsection

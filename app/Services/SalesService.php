@@ -34,6 +34,7 @@ use App\Models\Worker;
 use App\Models\InventoryMovement;
 use App\Models\Invoice_Settings;
 use App\Models\Center;
+use App\Models\SaleTip;
 
 use App\Services\InventoryMovementService;
 
@@ -202,7 +203,23 @@ class SalesService
             // Item prices are VAT-inclusive. VAT is 5% of that total.
             $inclusive = $this->calculateSubtotal($cartData['items']);
             $vatSplit = Sale::splitInclusiveVat($inclusive);
-            $tip = (float) ($cartData['tip'] ?? 0);
+            
+            // Multi-tip: cartData.tips is an array of {worker_id, tip}
+            $incomingTips = [];
+            if (!empty($cartData['tips']) && is_array($cartData['tips'])) {
+                foreach ($cartData['tips'] as $t) {
+                    if (!empty($t['worker_id']) && !empty($t['tip'])) {
+                        $incomingTips[(int) $t['worker_id']] = round((float) $t['tip'], 2);
+                    }
+                }
+            }
+
+            // Backward-compat: if old-style tip + worker_id came in, add to $incomingTips
+            if (empty($incomingTips) && !empty($cartData['tip']) && !empty($cartData['worker_id'])) {
+                $incomingTips[(int) $cartData['worker_id']] = (float) $cartData['tip'];
+            }
+
+            $tip = array_sum($incomingTips); // total tip for sale.total
             $total = round($vatSplit['inclusive'] + $tip, 2);
 
             // Get branch with override support
@@ -218,11 +235,29 @@ class SalesService
                 'tax' => $vatSplit['vat'],
                 'tip' => $tip,
                 'total' => $total,
-                'worker_id' => $cartData['worker_id'] ?? null,
+                // 'worker_id' => $cartData['worker_id'] ?? null,
                 'client_id' => $cartData['client_id'] ?? null,
                 'branch_id' => $branchId,
                 'created_by' => $overrides['created_by'] ?? (auth('center_user')->id() ?? auth('center_api')->id()),
             ]);
+
+            // Persist each tip to the new sale_tips table
+            foreach ($incomingTips as $workerId => $tipAmount) {
+                SaleTip::create([
+                    'sale_id'    => $sale->id,
+                    'worker_id'  => $workerId,
+                    'tip'        => $tipAmount,
+                    'created_by' => $overrides['created_by']
+                        ?? (auth('center_user')->id() ?? auth('center_api')->id()),
+                ]);
+            }
+
+            // Backward-compat: keep sales.worker_id pointing to the highest-tip worker
+            // if (!empty($incomingTips)) {
+            //     arsort($incomingTips);
+            //     $topWorkerId = array_key_first($incomingTips);
+            //     $sale->update(['worker_id' => $topWorkerId]);
+            // }
 
             // Separate items by type
             $serviceItems = [];
@@ -385,30 +420,30 @@ class SalesService
                     // ✅ ADD THIS BLOCK RIGHT HERE ✅
                     // If the sale has a tip but no worker_id, find the worker who received the tip in the booking details
                     // ✅ FALLBACK 1: If the sale has a tip but no worker_id, find the worker who received the tip
-                    if (empty($sale->worker_id) && $sale->tip > 0) {
-                        $tipWorkerId = \App\Models\BookingDetail::whereHas('booking', function ($q) use ($sale) {
-                                $q->where('sale_id', $sale->id);
-                            })
-                            ->where('tip', '>', 0)
-                            ->whereNotNull('worker_id')
-                            ->value('worker_id');
+                    // if (empty($sale->worker_id) && $sale->tip > 0) {
+                    //     $tipWorkerId = \App\Models\BookingDetail::whereHas('booking', function ($q) use ($sale) {
+                    //             $q->where('sale_id', $sale->id);
+                    //         })
+                    //         ->where('tip', '>', 0)
+                    //         ->whereNotNull('worker_id')
+                    //         ->value('worker_id');
 
-                        if ($tipWorkerId) {
-                            $sale->update(['worker_id' => $tipWorkerId]);
-                        }
-                    }
+                    //     if ($tipWorkerId) {
+                    //         $sale->update(['worker_id' => $tipWorkerId]);
+                    //     }
+                    // }
 
                 // ✅ FALLBACK 2: If the sale still has no worker but has a buy_product with a worker,
                 // use the buy_product's worker for reporting and commission attribution.
-                    if (empty($sale->worker_id)) {
-                        $productWorkerId = \App\Models\BuyProduct::where('sale_id', $sale->id)
-                            ->whereNotNull('worker_id')
-                            ->value('worker_id');
+                    // if (empty($sale->worker_id)) {
+                    //     $productWorkerId = \App\Models\BuyProduct::where('sale_id', $sale->id)
+                    //         ->whereNotNull('worker_id')
+                    //         ->value('worker_id');
 
-                        if ($productWorkerId) {
-                            $sale->update(['worker_id' => $productWorkerId]);
-                        }
-                    }
+                    //     if ($productWorkerId) {
+                    //         $sale->update(['worker_id' => $productWorkerId]);
+                    //     }
+                    // }
 
                     // ✅ FALLBACK 3: Also ensure every buy_product has a sales_worker_id (for reports)
                     \App\Models\BuyProduct::where('sale_id', $sale->id)
@@ -1142,96 +1177,69 @@ class SalesService
      */
     public function addTipToSale(Sale $sale, float $tip, ?int $workerId = null): Sale
     {
-        
-
         if (!$workerId) {
             throw new \Exception(__('field.worker') . ' is required when adding a tip.');
         }
-
         if ($tip <= 0) {
             throw new \Exception(__('field.tip_required'));
         }
-
-        if ($tip > 200) {
-            throw new \Exception(__('field.between_0_200'));
+        if ($tip > 800) {
+            throw new \Exception(__('field.between_0_800'));
         }
-
-        
-
-        $sale->loadMissing(['bookings.details.worker', 'bookings.details.service.translation']);
-
-        if ($sale->bookings->isEmpty()) {
-            throw new \Exception(__('field.no_bookings_for_tip'));
-        }
-
-        $existingTip = (float) ($sale->tip ?? 0);
-        $detailTipSum = $sale->bookings
-            ->flatMap(fn ($b) => $b->details)
-            ->sum(fn ($d) => (float) ($d->tip ?? 0));
-
-        if ($existingTip > 0 || $detailTipSum > 0) {
-            throw new \Exception(__('field.tip_already_added'));
-        }
-
+    
         return DB::transaction(function () use ($sale, $tip, $workerId) {
-            $details = $sale->bookings->flatMap(fn ($b) => $b->details)->values();
-            $targetDetail = null;
 
-            if ($workerId) {
-                $targetDetail = $details->firstWhere('worker_id', $workerId);
-            }
+        if ($sale->tip > 0 && $sale->tips()->count() === 0 && $sale->worker_id) {
+            SaleTip::create([
+                'sale_id'    => $sale->id,
+                'worker_id'  => $sale->worker_id,
+                'tip'        => $sale->tip,
+                'created_by' => auth('center_user')->id() ?? auth('center_api')->id(),
+            ]);
+        }
 
-            if (!$targetDetail) {
-                $targetDetail = $details->first();
-            }
+            // Create or update the tip for this worker
+               SaleTip::updateOrCreate(
+                ['sale_id' => $sale->id, 'worker_id' => $workerId],
+                ['tip' => $tip, 'created_by' => auth('center_user')->id() ?? auth('center_api')->id()]
+            );
+    
+            // Recompute aggregate on sales table
+            $sale->refresh();
+            $sale->load('tips');
+            $totalTip = (float) $sale->tips->sum('tip');  
 
-            if (!$targetDetail) {
-                throw new \Exception(__('field.no_bookings_for_tip'));
-            }
-
-            $targetDetail->tip = $tip;
-            $targetDetail->save();
-
+            
+    
             $inclusive = round((float) $sale->subtotal + (float) $sale->tax, 2);
             if ($inclusive <= 0) {
                 $inclusive = round((float) $sale->total - (float) ($sale->tip ?? 0), 2);
             }
             $vatSplit = Sale::splitInclusiveVat($inclusive);
-
-            $sale->subtotal = $vatSplit['subtotal'];
-            $sale->tax = $vatSplit['vat'];
-            $sale->tip = $tip;
-            $sale->worker_id = $workerId ?: $targetDetail->worker_id;
-            $sale->total = round($vatSplit['inclusive'] + $tip, 2);
-            $sale->save();
-
-            return $sale->fresh(['worker', 'client', 'bookings.details']);
+    
+            $sale->update([
+                'subtotal' => $vatSplit['subtotal'],
+                'tax' => $vatSplit['vat'],
+                'tip' => $totalTip,
+                'total' => round($vatSplit['inclusive'] + $totalTip, 2),
+                
+            ]);
+    
+            return $sale->fresh(['worker', 'client', 'bookings.details', 'tips.worker']);
         });
     }
 
     /**
      * Whether a sale can still receive a tip (has booking, tip empty).
      */
-    public function saleCanAddTip(Sale $sale): bool
-    {
-        if ((float) ($sale->tip ?? 0) > 0) {
-            return false;
-        }
-
-        if (!$sale->relationLoaded('bookings')) {
-            $sale->load(['bookings.details']);
-        }
-
-        if ($sale->bookings->isEmpty()) {
-            return false;
-        }
-
-        $detailTipSum = $sale->bookings
-            ->flatMap(fn ($b) => $b->details)
-            ->sum(fn ($d) => (float) ($d->tip ?? 0));
-
-        return $detailTipSum <= 0;
-    }
+      /**
+     * Whether a sale can still receive a tip.
+     */
+      public function saleCanAddTip(Sale $sale): bool
+      {
+          // We now allow adding multiple tips as long as the sale isn't deleted
+          return !$sale->trashed();
+      }
     /**
      * Whether sale-confirmation SMS is enabled in invoice settings.
      * Defaults to false when no settings row exists, so we never send by accident.
@@ -1313,5 +1321,70 @@ class SalesService
         }
 
         return $domain ? Center::where('domain', $domain)->first() : null;
+    }
+    public function syncTipsForSale(Sale $sale, array $tips): Sale
+    {
+        if (empty($tips)) {
+            throw new \Exception(__('field.tip_required'));
+        }
+
+        return DB::transaction(function () use ($sale, $tips) {
+            $centerUserId = auth('center_user')->id() ?? auth('center_api')->id();
+
+            // Migrate legacy sales.tip once (idempotent).
+            if ((float) $sale->tip > 0 && $sale->tips()->count() === 0 && $sale->worker_id) {
+                SaleTip::create([
+                    'sale_id'    => $sale->id,
+                    'worker_id'  => $sale->worker_id,
+                    'tip'        => $sale->tip,
+                    'created_by' => $centerUserId,
+                ]);
+            }
+
+            $normalized = [];
+            foreach ($tips as $row) {
+                $workerId  = (int) ($row['worker_id'] ?? 0);
+                $tipAmount = round((float) ($row['tip'] ?? 0), 2);
+
+                if ($workerId <= 0)    throw new \Exception(__('field.worker') . ' ' . __('field.is_required'));
+                if ($tipAmount <= 0)   throw new \Exception(__('field.tip_required'));
+                if ($tipAmount > 800)  throw new \Exception(__('field.between_0_800'));
+                if (isset($normalized[$workerId])) {
+                    throw new \Exception(__('field.worker') . ' duplicated in tips.');
+                }
+                $normalized[$workerId] = $tipAmount;
+            }
+
+            // Rows present in DB but absent from the payload → removed by the user.
+            SaleTip::where('sale_id', $sale->id)
+                ->whereNotIn('worker_id', array_keys($normalized))
+                ->delete();
+
+            foreach ($normalized as $workerId => $tipAmount) {
+                SaleTip::updateOrCreate(
+                    ['sale_id' => $sale->id, 'worker_id' => $workerId],
+                    ['tip' => $tipAmount, 'created_by' => $centerUserId]
+                );
+            }
+
+            $sale->refresh();
+            $sale->load('tips');
+            $totalTip = (float) $sale->tips->sum('tip');
+
+            $inclusive = round((float) $sale->subtotal + (float) $sale->tax, 2);
+            if ($inclusive <= 0) {
+                $inclusive = round((float) $sale->total - (float) ($sale->tip ?? 0), 2);
+            }
+            $vatSplit = Sale::splitInclusiveVat($inclusive);
+
+            $sale->update([
+                'subtotal' => $vatSplit['subtotal'],
+                'tax'      => $vatSplit['vat'],
+                'tip'      => $totalTip,
+                'total'    => round($vatSplit['inclusive'] + $totalTip, 2),
+            ]);
+
+            return $sale->fresh(['worker', 'client', 'bookings.details', 'tips.worker']);
+        });
     }
 }
