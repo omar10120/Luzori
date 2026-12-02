@@ -23,16 +23,17 @@
             padding: 0;
             margin: 0;
             font-family: sans-serif;
+            font-size: 7px !important; /* Force base font to be tiny */
         }
 
         h3 {
-            font-size: 14px !important;
+            font-size: 12px !important;
             margin-bottom: 2px;
         }
 
         p {
-            font-size: 10px !important;
-            margin-bottom: 5px !important;
+            font-size: 9px !important;
+            margin-bottom: 4px !important;
         }
 
         table {
@@ -42,20 +43,20 @@
             width: 100%;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
-            /* REMOVED page-break-inside: avoid from table! */
+            page-break-inside: auto !important; /* CHANGED: Let the table break naturally if needed */
         }
 
-        /* Aggressively shrink text, padding, and line-height */
+        /* Force tight rows to fit all 31 days */
         table td,
         table th {
             border: 1px solid #000000;
-            font-size: 7px !important; /* Very small text to fit 31 days */
+            font-size: 7px !important; /* Very small text */
             padding: 1px 1px !important; /* Minimal padding */
-            line-height: 1 !important; /* Tight lines */
+            line-height: 1 !important; /* No extra vertical space */
             text-align: center;
         }
 
-        /* Only prevent individual rows from splitting */
+        /* ONLY prevent individual rows from splitting */
         tr {
             page-break-inside: avoid !important;
         }
