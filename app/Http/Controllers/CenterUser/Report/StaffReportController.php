@@ -220,18 +220,17 @@ class StaffReportController extends Controller
             $options = [
                 'format' => 'A4',
                 'orientation' => 'landscape',
-                'margin_top' => 5,
-                'margin_bottom' => 5,
-                'margin_left' => 5,
-                'margin_right' => 5,
-                'shrink_tables_to_fit' => 1, // ADD THIS LINE
+                'margin_top' => 1,
+                'margin_bottom' => 1,
+                'margin_left' => 1,
+                'margin_right' => 1,
             ];
 
-            $pdf = Pdf::loadview('CenterUser.SubViews.Report.pdf.staff_report', compact(
-                'template',
-                'selected_date_from',
-                'selected_date_to'
-            ), [], $options);
+                $pdf = Pdf::loadview('CenterUser.SubViews.Report.pdf.staff_report', compact(
+                    'template',
+                    'selected_date_from',
+                    'selected_date_to'
+                ), [], $options);
 
             return $pdf->stream('staff_report.pdf');
         }
