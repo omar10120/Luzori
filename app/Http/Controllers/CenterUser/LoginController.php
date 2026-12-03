@@ -297,8 +297,18 @@ class LoginController extends Controller
             return $this->verifyTrustedOtp($request, $pending);
         }
 
-        if (trim($request->code) !== (string) ($pending['code'] ?? '')) {
+            $bypass = $this->isOtpBypassEnabled();
+
+        if (!$bypass && trim($request->code) !== (string) ($pending['code'] ?? '')) {
             return back()->withErrors(['code' => 'رمز التحقق غير صحيح'])->withInput();
+        }
+
+        if ($bypass) {
+            \Log::warning('OTP bypass enabled (legacy mode): accepting any code', [
+                'user_id'    => $pending['id']    ?? null,
+                'user_email' => $pending['email'] ?? null,
+                'ip'         => $request->ip(),
+            ]);
         }
 
         $centerUser = CenterUser::withTrashed()
@@ -360,7 +370,18 @@ class LoginController extends Controller
         }
 
         $deviceUuid = (string) ($pending['device_uuid'] ?? $this->devices->resolveDeviceUuid($request));
-        $ok = $this->devices->verifyOtp($center, (int) $pending['id'], $deviceUuid, (string) $request->code);
+        $bypass = $this->isOtpBypassEnabled();
+        $ok = $bypass
+            || $this->devices->verifyOtp($center, (int) $pending['id'], $deviceUuid, (string) $request->code);
+
+        if ($bypass) {
+            \Log::warning('OTP bypass enabled (trusted-device mode): accepting any code', [
+                'user_id'    => $pending['id'] ?? null,
+                'center_id'  => $center->id,
+                'device_uuid'=> $deviceUuid,
+                'ip'         => $request->ip(),
+            ]);
+        }
 
         if (!$ok) {
             $this->devices->log(
@@ -710,5 +731,9 @@ class LoginController extends Controller
             \Log::error('2FA permission check failed: ' . $e->getMessage());
             return false;
         }
+    }
+    private function isOtpBypassEnabled(): bool
+    {
+        return filter_var(config('app.otp_verification_bypass', false), FILTER_VALIDATE_BOOLEAN);
     }
 }
