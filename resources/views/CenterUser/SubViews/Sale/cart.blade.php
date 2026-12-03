@@ -946,18 +946,21 @@
                                                     <div id="booking-packagesElement"></div>
                                                     <div id="booking-servicesTable"></div>
                                                    <!-- Toggle container – give it a unique ID or remove it -->
-                                                    <div class="row mb-2" id="booking-multiple-toggle-wrapper">
-                                                        <div class="col-md-12">
-                                                            <div class="form-check form-switch mb-2">
-                                                                <input class="form-check-input" type="checkbox" id="booking-multiple_payments_toggle">
-                                                                <label class="form-check-label" for="booking-multiple_payments_toggle">{{ __('field.multiple_payment_methods') }}</label>
-                                                            </div>
-                                                            <div class="mb-2">
-                                                                <label for="booking-notes" class="form-label">{{ __('field.comment') }}</label>
-                                                                <textarea class="form-control" id="booking-notes" name="notes" rows="3" placeholder="{{ __('field.notes') }}"></textarea>
-                                                            </div>
+                                                  <div class="row mb-2" id="booking-multiple-toggle-wrapper">
+                                                    <div class="col-md-12">
+                                                        <div class="form-check form-switch mb-2">
+                                                            <!-- Multiple payments switch -->
                                                         </div>
                                                     </div>
+                                                </div>
+
+                                                <!-- Comment section is now safely outside -->
+                                                <div class="row mb-3">
+                                                    <div class="col-md-12">
+                                                        <label for="booking-notes" class="form-label">{{ __('field.comment') }}</label>
+                                                        <textarea class="form-control" id="booking-notes" name="notes" rows="3" placeholder="{{ __('field.notes') }}"></textarea>
+                                                    </div>
+                                                </div>
                                                     <div class="row mb-4" id="booking-payment-method-container">
                                                         <div class="col-md-12">
                                                             <div class="mb-1">
@@ -4288,13 +4291,14 @@
 
                 // Function to toggle payment method visibility based on wallet/membership/discount selection
                              // Function to toggle payment method visibility based on wallet/membership/discount selection
+                               // Function to toggle payment method visibility based on wallet/membership/discount selection
                 window.togglePaymentMethodVisibility = function() {
                     var hasWalletSelected = $('input[name="discount_id"].booking-wallet-radio:checked').length > 0;
                     var hasMembershipSelected = $('input[name="discount_id"].booking-membership-radio:checked').length > 0;
                     var hasDiscountSelected = $('input[name="discount_id"].booking-discount-radio:checked').length > 0;
                     var hasPackageSelected = $('.booking-package-radio:checked').length > 0;
 
-                    // ✅ NEW: Check if the selected membership is 100%
+                    // ✅ Check if the selected membership is 100%
                     var membershipPercent = 0;
                     if (hasMembershipSelected) {
                         membershipPercent = parseFloat($('input[name="discount_id"].booking-membership-radio:checked').data('membership-percent')) || 0;
@@ -4308,14 +4312,17 @@
                         $('#booking-multiple-payments-container').show();
                     }
 
-                    // ✅ NEW LOGIC: Hide payment method if Wallet, Package, or 100% Membership is selected
+                    // ✅ UPDATED: Hide payment method and toggle switch, but keep the wrapper visible for the comment section
                     if (hasWalletSelected || hasPackageSelected || isHundredPercent) {
                         $('#booking-payment-method-container').hide();
-                        $('#booking-multiple-toggle-wrapper').hide(); // Hide multiple payments toggle
+                        
+                        // 👇 HIDE ONLY THE TOGGLE SWITCH, NOT THE WHOLE WRAPPER
+                        $('#booking-multiple-toggle-wrapper .form-check').hide(); 
+                        
                         $('#booking-payment_type').removeClass('is-invalid');
                         $('#booking-payment_type').prop('required', false);
                         
-                        // Optional: Set to 'free' if that option exists in your dropdown, otherwise leave blank
+                        // Set to 'free' if that option exists, otherwise leave blank
                         var $freeOption = $('#booking-payment_type').find('option').filter(function() {
                             return $(this).text().toLowerCase() === 'free';
                         });
@@ -4326,12 +4333,14 @@
                         }
 
                     } else if (hasDiscountSelected || hasMembershipSelected) {
-                        $('#booking-multiple-toggle-wrapper').show();
+                        // 👇 SHOW THE TOGGLE SWITCH
+                        $('#booking-multiple-toggle-wrapper .form-check').show(); 
                         $('#booking-payment-method-container').show();
                         $('#booking-payment_type').prop('required', false);
                         $('#booking-payment_type').removeClass('is-invalid');
                     } else {
-                        $('#booking-multiple-toggle-wrapper').show();
+                        // 👇 SHOW THE TOGGLE SWITCH
+                        $('#booking-multiple-toggle-wrapper .form-check').show(); 
                         $('#booking-payment-method-container').show();
                         $('#booking-payment_type').prop('required', true);
                     }
@@ -4340,7 +4349,6 @@
                         validateBookingPayments();
                     }
                 };
-
 
                 // Listen for payment method changes to clear wallet selection
                 $(document).off('change', '#booking-payment_type').on('change', '#booking-payment_type', function() {
