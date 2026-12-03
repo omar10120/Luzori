@@ -93,6 +93,51 @@
                             </tbody>
                         </table>
                     </div>
+
+                                        {{-- Section: Tips Report --}}
+                    <div class="lz-section-label mt-4">
+                        <i class="ti ti-coin"></i>
+                        <span>{{ __('locale.tips_report') ?? 'Tips Report' }}</span>
+                    </div>
+                    
+                    <div class="table-responsive">
+                        <table class="table table-bordered">
+                            <thead>
+                                <tr>
+                                    <th>Column Name</th>
+                                    <th>Show / Hide</th>
+                                    <th>Percentage Value</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>Total Tips Row</td>
+                                    <td>
+                                        <div class="form-check form-switch">
+                                            <input type="hidden" name="tips_show_total" value="0">
+                                            <input class="form-check-input" type="checkbox" name="tips_show_total" value="1" {{ $item->tips_show_total ? 'checked' : '' }}>
+                                        </div>
+                                    </td>
+                                    <td>-</td>
+                                </tr>
+                                <tr>
+                                    <td>Tips Percentage Row</td>
+                                    <td>
+                                        <div class="form-check form-switch">
+                                            <input type="hidden" name="tips_show_percentage" value="0">
+                                            <input class="form-check-input" type="checkbox" name="tips_show_percentage" value="1" {{ $item->tips_show_percentage ? 'checked' : '' }}>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="input-group" style="max-width: 150px;">
+                                            <input type="number" step="0.01" class="form-control" name="tips_percentage" value="{{ $item->tips_percentage ?? 7.5 }}">
+                                            <span class="input-group-text">%</span>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </form>

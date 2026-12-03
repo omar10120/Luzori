@@ -12,6 +12,9 @@ class ReportSetting extends Model
         'staff_show_total_tips',
         'staff_show_tips_percentage',
         'staff_tips_percentage',
+        'tips_show_total',
+        'tips_show_percentage',
+        'tips_percentage',
     ];
 
     protected $casts = [
@@ -20,5 +23,9 @@ class ReportSetting extends Model
         'staff_show_total_tips' => 'boolean',
         'staff_show_tips_percentage' => 'boolean',
         'staff_tips_percentage' => 'decimal:2',
+        'tips_show_total' => 'boolean',
+        'tips_show_percentage' => 'boolean',
+        'tips_percentage' => 'decimal:2',
+
     ];
 }

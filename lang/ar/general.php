@@ -238,6 +238,7 @@ return [
     'user_information' => 'معلومات المستخدم',
     'allow_notification' => 'سماح للاشعارات',
     'reports_settings_desc' => 'قسم إعدادات التقارير',
+    'manage_report_settings' => 'إدارة إعدادات التقارير',
     
 ];
 

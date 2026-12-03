@@ -239,6 +239,7 @@ return [
     'user_information' => 'User Information',
     'allow_notification' => 'allow notification',
     'reports_settings_desc' => 'Reports Settings Desc',
+    'manage_report_settings' => 'Manage Report Settings',
     
 
 ];

@@ -49,19 +49,28 @@ class ReportSettingController extends Controller
         return view($view, compact('item', 'requestUrl', 'title', 'menu', 'menu_link'));
     }
 
-    // 👈 Change Request to ReportSettingRequest
-    public function updateOrCreate(ReportSettingRequest $request) 
+   
+    public function updateOrCreate(ReportSettingRequest $request)
     {
         $can = 'UPDATE_' . Str::upper($this->plural);
         if (!auth('center_user')->user()->can($can, 'center_api')) {
             // return abort(403);
         }
 
-        // Get validated data
-        $data = $request->validated();
-        
-        // Force the ID to 1 (since this is a single-row settings table)
-        $data['id'] = 1;
+        $data = [
+            'id' => 1,
+            // Staff Report
+            'staff_show_price_percentage' => (int) $request->input('staff_show_price_percentage', 0) === 1 ? 1 : 0,
+            'staff_price_percentage' => $request->input('staff_price_percentage', 5),
+            'staff_show_total_tips' => (int) $request->input('staff_show_total_tips', 0) === 1 ? 1 : 0,
+            'staff_show_tips_percentage' => (int) $request->input('staff_show_tips_percentage', 0) === 1 ? 1 : 0,
+            'staff_tips_percentage' => $request->input('staff_tips_percentage', 7.5),
+            
+            // 👈 Tips Report
+            'tips_show_total' => (int) $request->input('tips_show_total', 0) === 1 ? 1 : 0,
+            'tips_show_percentage' => (int) $request->input('tips_show_percentage', 0) === 1 ? 1 : 0,
+            'tips_percentage' => $request->input('tips_percentage', 7.5),
+        ];
 
         $item = $this->crudService->updateOrCreate($this->model, $data);
 

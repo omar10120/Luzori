@@ -12,9 +12,11 @@ use App\Models\SaleTip;
 use App\Models\Setting;
 use App\Models\Worker;
 use App\Models\Vacation;
+use App\Models\ReportSetting;
 use Illuminate\Support\Facades\DB;
 use niklasravnsborg\LaravelPdf\Facades\Pdf;
 use Carbon\Carbon;
+
 
 class TipsReportController extends Controller
 {
@@ -255,6 +257,8 @@ class TipsReportController extends Controller
             }
 
             $tips = Setting::where('key', SettingEnum::tips->value)->first()->value;
+            $reportSettings = ReportSetting::firstOrCreate([]);
+            
 
             $template = (string)view('CenterUser.SubViews.Report.template.tips_report', compact(
                 'result',
@@ -271,7 +275,8 @@ class TipsReportController extends Controller
                 'restusers_last_total',
                 'restusers_last_total_price',
                 'restusers_last_total_tips',
-                'vacationsWorkerIds'
+                'vacationsWorkerIds',
+                'reportSettings'
             ));
 
             if (isset($request->is_pdf)) {
