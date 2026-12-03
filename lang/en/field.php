@@ -611,6 +611,7 @@ return [
     'update'                 => 'Update',
     'Choose Worker'          => 'Choose Worker',
     'is_required'            => 'is required',
-    'between_0_800'          => 'Amount must be between 0 and 800'
+    'between_0_800'          => 'Amount must be between 0 and 800',
+    'please_fill_tip_and_worker' => 'please fill tip and worker'
 
 ];
