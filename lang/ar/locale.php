@@ -84,4 +84,5 @@ return [
     'new_support_ticket'                => 'تذكرة دعم جديدة',
     'luzori_support'                    => 'دعم Luzori',
     'support_settings'                  => 'إعدادات الدعم',
+    'reports_settings'                  => 'إعدادات التقارير',
 ];

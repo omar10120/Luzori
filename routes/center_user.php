@@ -53,6 +53,7 @@ use App\Http\Controllers\CenterUser\GetBanksController;
 use App\Http\Controllers\CenterUser\InvoiceSettingController;
 use App\Http\Controllers\CenterUser\MainSettingsController;
 use App\Http\Controllers\CenterUser\TrustedDeviceController;
+use App\Http\Controllers\CenterUser\ReportSettingController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -416,6 +417,14 @@ Route::group(['middleware' => ['auth_center_user:center_user', 'trusted_device']
             Route::get('index', 'index')->name('index');
             Route::post('updateOrCreate', 'updateOrCreate')->name('updateOrCreate');
             Route::post('update-sender-email', 'updateSenderEmail')->name('updateSenderEmail');
+        });
+    });
+
+  
+    Route::group(['prefix' => 'report_settings', 'as' => 'report_settings.'], function () {
+        Route::controller(ReportSettingController::class)->group(function () {
+            Route::get('index', 'index')->name('index');
+            Route::post('updateOrCreate', 'updateOrCreate')->name('updateOrCreate');
         });
     });
 

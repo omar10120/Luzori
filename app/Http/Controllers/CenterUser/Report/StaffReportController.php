@@ -10,10 +10,12 @@ use App\Models\Vacation;
 use App\Models\Worker;
 use App\Models\Sale;
 use App\Models\SaleTip;
+use App\Models\ReportSetting;
 use Illuminate\Support\Facades\DB;
 use niklasravnsborg\LaravelPdf\Facades\Pdf;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
+
 
 class StaffReportController extends Controller
 {
@@ -241,7 +243,7 @@ class StaffReportController extends Controller
                 }
             }
         }
-
+        $reportSettings = ReportSetting::firstOrCreate([]);
         $template = (string) view('CenterUser.SubViews.Report.template.staff_report', compact(
             'result',
             'firstusers',
@@ -256,7 +258,8 @@ class StaffReportController extends Controller
             'restusers_last_total',
             'restusers_last_total_price',
             'restusers_last_total_tips',
-            'vacationsWorkerIds'
+            'vacationsWorkerIds',
+            'reportSettings' 
         ));
 
         if (isset($request->is_pdf)) {

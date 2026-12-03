@@ -236,7 +236,8 @@ return [
     'enter_the_stock_quantity_of_the_product' => 'أدخل كمية المخزون للمنتج',
     'not_available' => 'غير متوفر',
     'user_information' => 'معلومات المستخدم',
-    'allow_notification' => 'سماح للاشعارات'
+    'allow_notification' => 'سماح للاشعارات',
+    'reports_settings_desc' => 'قسم إعدادات التقارير',
     
 ];
 

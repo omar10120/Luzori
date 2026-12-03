@@ -233,6 +233,27 @@
                     </div>
                 </div>
             </div>
+
+                {{-- Reports Settings --}}
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card lz-settings-card">
+                    <div class="card-body d-flex flex-column">
+                        <div class="lz-settings-icon">
+                            <i class="ti ti-file-analytics" style="font-size: 24px; color: #002b26;"></i>
+                        </div>
+                        <h5 class="lz-settings-title">{{ __('locale.reports_settings') ?? 'Reports Settings' }}</h5>
+                        <p class="lz-settings-desc">
+                            {{ __('general.reports_settings_desc') ?? 'Configure which columns and percentages to display in your staff and sales reports.' }}
+                        </p>
+                        <div class="mt-auto">
+                          <a href="{{ route('center_user.report_settings.index') }}" class="btn btn-luzori-manage">
+                                {{ __('general.manage') ?? 'Manage' }}
+                                <i class="ti {{ $arrowClass }}"></i>
+                          </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 @endsection

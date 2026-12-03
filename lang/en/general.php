@@ -237,7 +237,8 @@ return [
     'enter_the_price_of_the_product' => 'Enter the price of the product',
     'not_available' => 'Not available',
     'user_information' => 'User Information',
-    'allow_notification' => 'allow notification'
+    'allow_notification' => 'allow notification',
+    'reports_settings_desc' => 'Reports Settings Desc',
     
 
 ];
