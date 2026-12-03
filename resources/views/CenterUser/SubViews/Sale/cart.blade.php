@@ -2707,6 +2707,15 @@
                 let isValid = true;
                 const hasPackageSelected = $('.booking-package-radio:checked').length > 0;
 
+                // ✅ NEW: If total to pay is 0 (100% discount/membership), bypass payment method validation
+                const totalToPay = getCurrentBookingTotal();
+                if (totalToPay <= 0) {
+                    $errorMsg.hide();
+                    $('#booking-wallet-balance-error').hide();
+                    $nextBtn.prop('disabled', false);
+                    return true;
+                }
+
                 // If package is selected, package type/payment method is auto-applied.
                 if (hasPackageSelected) {
                     $errorMsg.hide();
@@ -4241,6 +4250,7 @@
                 });
 
                 // Listen for radio button changes (discount, wallet, membership)
+                           // Listen for radio button changes (discount, wallet, membership)
                 $(document).off('change', 'input[name="discount_id"]').on('change', 'input[name="discount_id"]', function() {
                     if ($('input[name="discount_id"]:checked').length > 0) {
                         $('.booking-package-radio').prop('checked', false);
@@ -4264,30 +4274,33 @@
                         renderCart();
                         calculateTotals();
                     }
-                    // Wallets and memberships are payment methods - they don't change displayed prices
-                    // The backend will deduct the booking amount from wallet/membership balance
                     
-                    // ✅ ADDED: Validate wallet balance when a wallet is selected or changed
                     if (isWallet || $('input[name="discount_id"].booking-wallet-radio:checked').length > 0) {
                         if (typeof validateWalletBalance === 'function') {
                             validateWalletBalance();
                         }
                     }
 
-                    // ✅ ADDED: also revalidate payments to update Next button state
                     if (typeof validateBookingPayments === 'function') {
                         validateBookingPayments();
                     }
-                    // Step 3 Next button state is updated via togglePaymentMethodVisibility which calls updateStep3NextButtonState
                 });
 
                 // Function to toggle payment method visibility based on wallet/membership/discount selection
+                             // Function to toggle payment method visibility based on wallet/membership/discount selection
                 window.togglePaymentMethodVisibility = function() {
                     var hasWalletSelected = $('input[name="discount_id"].booking-wallet-radio:checked').length > 0;
                     var hasMembershipSelected = $('input[name="discount_id"].booking-membership-radio:checked').length > 0;
                     var hasDiscountSelected = $('input[name="discount_id"].booking-discount-radio:checked').length > 0;
                     var hasPackageSelected = $('.booking-package-radio:checked').length > 0;
-                    
+
+                    // ✅ NEW: Check if the selected membership is 100%
+                    var membershipPercent = 0;
+                    if (hasMembershipSelected) {
+                        membershipPercent = parseFloat($('input[name="discount_id"].booking-membership-radio:checked').data('membership-percent')) || 0;
+                    }
+                    var isHundredPercent = hasMembershipSelected && membershipPercent === 100;
+
                     if (hasWalletSelected || hasMembershipSelected || hasDiscountSelected || hasPackageSelected) {
                         $('#booking-multiple-payments-container').hide();
                         $('#booking-multiple_payments_toggle').prop('checked', false);
@@ -4295,18 +4308,30 @@
                         $('#booking-multiple-payments-container').show();
                     }
 
-                    // Hide payment method if wallet or membership is selected (they act as payment methods)
-                    // For discount codes, keep payment method visible but make it optional to allow proceeding
-                    if (hasWalletSelected || hasPackageSelected) {
+                    // ✅ NEW LOGIC: Hide payment method if Wallet, Package, or 100% Membership is selected
+                    if (hasWalletSelected || hasPackageSelected || isHundredPercent) {
                         $('#booking-payment-method-container').hide();
-                        $('#booking-payment_type').val('').removeClass('is-invalid');
+                        $('#booking-multiple-toggle-wrapper').hide(); // Hide multiple payments toggle
+                        $('#booking-payment_type').removeClass('is-invalid');
                         $('#booking-payment_type').prop('required', false);
+                        
+                        // Optional: Set to 'free' if that option exists in your dropdown, otherwise leave blank
+                        var $freeOption = $('#booking-payment_type').find('option').filter(function() {
+                            return $(this).text().toLowerCase() === 'free';
+                        });
+                        if ($freeOption.length > 0) {
+                            $('#booking-payment_type').val($freeOption.val());
+                        } else {
+                            $('#booking-payment_type').val('');
+                        }
+
                     } else if (hasDiscountSelected || hasMembershipSelected) {
-                        // Show payment method when discount code or membership is selected (they only give discounts)
+                        $('#booking-multiple-toggle-wrapper').show();
                         $('#booking-payment-method-container').show();
                         $('#booking-payment_type').prop('required', false);
                         $('#booking-payment_type').removeClass('is-invalid');
                     } else {
+                        $('#booking-multiple-toggle-wrapper').show();
                         $('#booking-payment-method-container').show();
                         $('#booking-payment_type').prop('required', true);
                     }
