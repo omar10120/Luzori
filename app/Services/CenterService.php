@@ -81,9 +81,9 @@ class CenterService
         ];
 
         if (!$request->has('include')) {
-            return ['global_categories'];
+        
+            return []; 
         }
-
         $raw   = $request->input('include');
         $items = is_array($raw) ? $raw : explode(',', (string) $raw);
 
