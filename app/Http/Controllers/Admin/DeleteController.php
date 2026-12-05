@@ -23,7 +23,8 @@ class DeleteController extends Controller
                 abort(404);
             }
         } else {
-            $modelNameSpace = "App\\Models\\" . Str::studly(Str::lower($request->model));
+            $modelNameSpace = "App\\Models\\" . Str::studly($request->model);
+
         }
 
         $model = $request->withTrashed == 1 ? $modelNameSpace::withTrashed()->find($request->id) : $modelNameSpace::find($request->id);
