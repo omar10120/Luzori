@@ -2,6 +2,8 @@
 
 @section('title', $title)
 
+
+
 @section('vendor-style')
     @vite('resources/assets/vendor/libs/select2/select2.scss')
     <style>
@@ -248,7 +250,7 @@
                                         <div class="tip-row" data-index="{{ $i }}">
                                             <div class="row g-2 align-items-end">
                                                 <div class="col-md-7">
-                                                    <select class="form-control worker-select"
+                                                    <select class="form-control worker-select select2"
                                                             name="tips[{{ $i }}][worker_id]" required>
                                                         {!! $renderWorkerOptions($row['worker_id'] ?? null) !!}
                                                     </select>
