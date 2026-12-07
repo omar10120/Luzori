@@ -2,8 +2,6 @@
 
 @section('title', $title)
 
-
-
 @section('vendor-style')
     @vite('resources/assets/vendor/libs/select2/select2.scss')
     <style>
@@ -36,7 +34,7 @@
             font-weight: 800;
             font-size: 1.35rem;
         }
-        .lz-tip-page .lz-panel-body { padding: 0.75rem 1.35rem 1.35rem; }
+        .lz-tip-page .lz-panel-body { padding: 0.75rem 1.35rem 1.35rem; overflow: visible !important; }
         .lz-tip-page .lz-customer-chip {
             display: flex;
             align-items: center;
@@ -146,6 +144,7 @@
             border-radius: 12px;
             padding: 0.85rem;
             margin-bottom: 0.6rem;
+            overflow: visible !important; /* ✅ Fix clipping */
         }
         .lz-tip-page .tip-row .form-control {
             min-height: 40px;
@@ -164,23 +163,31 @@
             color: #7a1c1c;
         }
         
+        /* ✅ Ensure Select2 dropdown floats above everything */
+        .select2-container--open .select2-dropdown {
+            z-index: 9999 !important;
+        }
     </style>
 @endsection
 
 @section('content')
     @php
         $currency = trim((string) get_currency());
-        $renderWorkerOptions = function ($selectedId = null) use ($workers, $centerUser) {
+        
+        // ✅ Filter out archived (soft-deleted) workers
+        $activeWorkers = $workers->reject(fn($worker) => !empty($worker->deleted_at));
+
+        $renderWorkerOptions = function ($selectedId = null) use ($activeWorkers, $centerUser) {
             $html = '<option value="">' . e(__('field.Choose Worker')) . '</option>';
-            foreach ($workers as $worker) {
+            foreach ($activeWorkers as $worker) {
                 $sel   = ((int) $selectedId === (int) $worker->id) ? 'selected' : '';
                 $label = $worker->name . ' - ' . $worker->phone;
+                
                 if ($worker->is_center_user) {
                     $label .= ' (' . e($centerUser->name ?? '') . ' - reception)';
                 }
-                if (!empty($worker->deleted_at)) {
-                    $label .= ' (archived)';
-                }
+                
+                // ✅ Removed (archived) label since they are filtered out
                 $html .= '<option value="' . (int) $worker->id . '" ' . $sel . '>' . e($label) . '</option>';
             }
             return $html;
@@ -357,13 +364,12 @@
             const goods    = {{ number_format((float) $sale->inclusiveAmount(), 2, '.', '') }};
             const currency = @json($currency);
 
-            // Worker options as JSON so we can build new rows dynamically.
+            // ✅ Use active workers only
             const workerOptions = @json(
-                $workers->map(fn ($w) => [
+                $activeWorkers->map(fn ($w) => [
                     'id'    => (int) $w->id,
                     'label' => $w->name . ' - ' . $w->phone
                         . ($w->is_center_user ? ' (' . ($centerUser->name ?? '') . ' - reception)' : '')
-                        . (!empty($w->deleted_at) ? ' (archived)' : ''),
                 ])->values()
             );
 
@@ -375,6 +381,24 @@
                 }
                 return html;
             }
+
+            // ✅ Fix Select2 clipping
+            function initSelect2() {
+                if (typeof $.fn.select2 !== 'undefined') {
+                    $('.worker-select').each(function() {
+                        if ($(this).hasClass('select2-hidden-accessible')) {
+                            $(this).select2('destroy');
+                        }
+                        $(this).select2({
+                            dropdownParent: $(document.body), // Forces dropdown to overlay everything
+                            width: '100%'
+                        });
+                    });
+                }
+            }
+
+            // Initialize Select2 on the initial rows
+            initSelect2();
 
             function nextIndex() {
                 let max = -1;
@@ -405,7 +429,7 @@
                     <div class="tip-row" data-index="${i}">
                         <div class="row g-2 align-items-end">
                             <div class="col-md-7">
-                                <select class="form-control worker-select"
+                                <select class="form-control worker-select select2"
                                         name="tips[${i}][worker_id]" required>
                                     ${buildWorkerOptions(null)}
                                 </select>
@@ -424,6 +448,7 @@
                         </div>
                     </div>`;
                 $('#tipRows').append(html);
+                initSelect2(); // ✅ Initialize Select2 on the new row
                 updateTotals();
             });
 
@@ -432,7 +457,7 @@
                 if ($('#tipRows .tip-row').length <= 1) {
                     // Reset last row instead of deleting it
                     const $row = $(this).closest('.tip-row');
-                    $row.find('.worker-select').val('');
+                    $row.find('.worker-select').val('').trigger('change');
                     $row.find('.tip-input').val('0');
                 } else {
                     $(this).closest('.tip-row').remove();
@@ -445,96 +470,94 @@
 
             // Submit
             $('#saveTipBtn').on('click', function (e) {
-    e.preventDefault();
+                e.preventDefault();
 
-    const $btn = $(this);
-    const originalHtml = $btn.html();
+                const $btn = $(this);
+                const originalHtml = $btn.html();
 
-    const tips = [];
-    let hasError = false;
-    const seen  = new Set();
+                const tips = [];
+                let hasError = false;
+                const seen  = new Set();
 
-    $('.tip-row').each(function () {
-        const workerId = $(this).find('.worker-select').val();
-        const tip      = parseFloat($(this).find('.tip-input').val()) || 0;
+                $('.tip-row').each(function () {
+                    const workerId = $(this).find('.worker-select').val();
+                    const tip      = parseFloat($(this).find('.tip-input').val()) || 0;
 
-        if (!workerId && tip === 0) return; // skip empty rows
+                    if (!workerId && tip === 0) return; // skip empty rows
 
-        if (!workerId) {
-            hasError = true;
-            if (typeof toastr !== 'undefined') toastr.error('{{ __("field.worker") }} is required.');
-            return false;
-        }
-        if (tip <= 0) {
-            hasError = true;
-            if (typeof toastr !== 'undefined') toastr.error(@json(__('field.tip_required')));
-            return false;
-        }
-        if (tip > 800) {
-            hasError = true;
-            if (typeof toastr !== 'undefined') toastr.error(@json(__('field.between_0_800')));
-            return false;
-        }
-        if (seen.has(workerId)) {
-            hasError = true;
-            if (typeof toastr !== 'undefined') toastr.error(@json(__('field.worker')) + ' duplicated.');
-            return false;
-        }
-        seen.add(workerId);
+                    if (!workerId) {
+                        hasError = true;
+                        if (typeof toastr !== 'undefined') toastr.error('{{ __("field.worker") }} is required.');
+                        return false;
+                    }
+                    if (tip <= 0) {
+                        hasError = true;
+                        if (typeof toastr !== 'undefined') toastr.error(@json(__('field.tip_required')));
+                        return false;
+                    }
+                    if (tip > 800) {
+                        hasError = true;
+                        if (typeof toastr !== 'undefined') toastr.error(@json(__('field.between_0_800')));
+                        return false;
+                    }
+                    if (seen.has(workerId)) {
+                        hasError = true;
+                        if (typeof toastr !== 'undefined') toastr.error(@json(__('field.worker')) + ' duplicated.');
+                        return false;
+                    }
+                    seen.add(workerId);
 
-        tips.push({ worker_id: parseInt(workerId, 10), tip: tip });
-    });
+                    tips.push({ worker_id: parseInt(workerId, 10), tip: tip });
+                });
 
-    if (hasError) return;
+                if (hasError) return;
 
-    if (tips.length === 0) {
-        if (typeof toastr !== 'undefined') toastr.error(@json(__('field.tip_required')));
-        return;
-    }
-
-    $btn.prop('disabled', true).html('<i class="ti ti-loader-2 me-1"></i>{{ __('admin.sending') }}');
-
-    $.ajax({
-        url: '{{ route("center_user.sales.tip.store", ["id" => $sale->id]) }}',
-        type: 'POST',
-        data: {
-            _token: '{{ csrf_token() }}',
-            tips: tips,
-        },
-        success: function (response) {
-            if (typeof toastr !== 'undefined') {
-                try {
-                    toastr.success(response.message || '{{ __('general.success') }}');
-                } catch (err) {
-                    console.warn('toastr error', err);
+                if (tips.length === 0) {
+                    if (typeof toastr !== 'undefined') toastr.error(@json(__('field.tip_required')));
+                    return;
                 }
-            }
 
-            // Delay redirect slightly so the toast is visible.
-            setTimeout(function () {
-                window.location.href = response.data || '{{ route("center_user.sales.index") }}';
-            }, 300);
-        },
-        error: function (xhr) {
-            if (typeof toastr !== 'undefined') {
-                try {
-                    const msg = xhr.responseJSON?.message
-                        || (xhr.responseJSON?.errors
-                            ? Object.values(xhr.responseJSON.errors).flat().join('\n')
-                            : '{{ __('general.error') }}');
-                    toastr.error(msg);
-                } catch (err) {
-                    console.warn('toastr error', err);
-                }
-            }
-        },
-        complete: function () {
-            // ALWAYS reset the button — even if the redirect is blocked
-            // (e.g. by a beforeunload prompt) or toastr throws.
-            $btn.prop('disabled', false).html(originalHtml);
-        }
-    });
-});
+                $btn.prop('disabled', true).html('<i class="ti ti-loader-2 me-1"></i>{{ __('admin.sending') }}');
+
+                $.ajax({
+                    url: '{{ route("center_user.sales.tip.store", ["id" => $sale->id]) }}',
+                    type: 'POST',
+                    data: {
+                        _token: '{{ csrf_token() }}',
+                        tips: tips,
+                    },
+                    success: function (response) {
+                        if (typeof toastr !== 'undefined') {
+                            try {
+                                toastr.success(response.message || '{{ __('general.success') }}');
+                            } catch (err) {
+                                console.warn('toastr error', err);
+                            }
+                        }
+
+                        // Delay redirect slightly so the toast is visible.
+                        setTimeout(function () {
+                            window.location.href = response.data || '{{ route("center_user.sales.index") }}';
+                        }, 300);
+                    },
+                    error: function (xhr) {
+                        if (typeof toastr !== 'undefined') {
+                            try {
+                                const msg = xhr.responseJSON?.message
+                                    || (xhr.responseJSON?.errors
+                                        ? Object.values(xhr.responseJSON.errors).flat().join('\n')
+                                        : '{{ __('general.error') }}');
+                                toastr.error(msg);
+                            } catch (err) {
+                                console.warn('toastr error', err);
+                            }
+                        }
+                    },
+                    complete: function () {
+                        $btn.prop('disabled', false).html(originalHtml);
+                    }
+                });
+            });
         });
     </script>
 @endsection
