@@ -547,9 +547,13 @@ class SalesController extends Controller
         }
 
         // Filter workers by branch
+                // Filter workers by branch
         $workers = Worker::when($branchId && get_user_role() != 1, function($query) use ($branchId) {
-            return $query->where('branch_id', $branchId);
-        })->select('id', 'name', 'phone', 'is_center_user')->get();
+                    return $query->where('branch_id', $branchId);
+                })
+                ->whereNull('deleted_at') 
+                ->select('id', 'name', 'phone', 'is_center_user')
+                ->get();
 
         // Extract employees/workers from cart items (bookings)
         $cartEmployees = [];

@@ -119,9 +119,10 @@ class SalesService
         // Admins / super-admins (role 1) see workers from EVERY branch.
         // Everyone else is scoped to the resolved branch.
         $workers = Worker::query()
-            ->when(! $isAdmin && $branchId, fn ($q) => $q->where('branch_id', $branchId))
-            ->orderBy('name')
-            ->get(['id', 'name', 'phone', 'is_center_user']);
+        ->when(! $isAdmin && $branchId, fn ($q) => $q->where('branch_id', $branchId))
+        ->whereNull('deleted_at') 
+        ->orderBy('name')
+        ->get(['id', 'name', 'phone', 'is_center_user']);
 
         return [
             'services'             => $services,
