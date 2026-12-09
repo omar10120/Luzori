@@ -232,15 +232,26 @@ class InventoryReportController extends Controller
 
     private function buildKpis(?int $branchId): array
     {
-        $totalProducts = Product::query()->count();
+        $isBranchScoped = (int) get_user_role() !== 1 || $branchId !== null;
 
-        $mainQtyByProduct = MainStock::query()
-            ->selectRaw('product_id, SUM(quantity) as main_qty')
-            ->groupBy('product_id')
-            ->pluck('main_qty', 'product_id');
+        // Distinct products with stock_quantity > 0 in product_branches (scoped by branch when locked/filtered).
+        $totalProducts = (int) ProductBranch::query()
+            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+            ->where('stock_quantity', '>', 0)
+            ->distinct()
+            ->count('product_id');
+
+        $mainQtyByProduct = collect();
+        if (!$isBranchScoped) {
+            $mainQtyByProduct = MainStock::query()
+                ->selectRaw('product_id, SUM(quantity) as main_qty')
+                ->groupBy('product_id')
+                ->pluck('main_qty', 'product_id');
+        }
 
         $branchQtyQuery = ProductBranch::query()
             ->selectRaw('product_id, SUM(stock_quantity) as branch_qty')
+            ->where('stock_quantity', '>', 0)
             ->groupBy('product_id');
         if ($branchId) {
             $branchQtyQuery->where('branch_id', $branchId);
@@ -261,7 +272,7 @@ class InventoryReportController extends Controller
         $missingCostUnits = 0;
 
         foreach ($productIds as $productId) {
-            $mainQty = (int) ($mainQtyByProduct[$productId] ?? 0);
+            $mainQty = $isBranchScoped ? 0 : (int) ($mainQtyByProduct[$productId] ?? 0);
             $branchQty = (int) ($branchQtyByProduct[$productId] ?? 0);
             $units = $mainQty + $branchQty;
             if ($units <= 0) {
@@ -321,9 +332,12 @@ class InventoryReportController extends Controller
                 'mainStocks',
             ]);
 
-        if ($branchId) {
-            $query->whereHas('productBranches', fn ($q) => $q->where('branch_id', $branchId));
-        }
+        $query->whereHas('productBranches', function ($q) use ($branchId) {
+            $q->where('stock_quantity', '>', 0);
+            if ($branchId) {
+                $q->where('branch_id', $branchId);
+            }
+        });
 
         $applyMovementDates = function ($q) use ($startDate, $endDate) {
             if (!empty($startDate)) {
@@ -634,9 +648,7 @@ class InventoryReportController extends Controller
         $query = Branch::query()->with('translation')->orderBy('id');
         if ((int) get_user_role() !== 1) {
             $branchId = auth('center_user')->user()?->branch_id;
-            if ($branchId) {
-                $query->where('id', $branchId);
-            }
+            $query->where('id', $branchId ?: 0);
         }
 
         return $query->get();
