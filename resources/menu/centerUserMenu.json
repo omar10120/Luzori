@@ -36,6 +36,8 @@
         "VIEW_STAFF_REPORTS",
         "VIEW_COMMISSION_REPORTS",
         "VIEW_TIPS_REPORTS",
+        "VIEW_EXPENSE_REPORTS",
+        "VIEW_INVENTORY_REPORTS",
         "VIEW_INFOS",
         "VIEW_PAGES",
         "VIEW_SETTINGS",
@@ -518,7 +520,11 @@
         "staff-report",
         "commission-report",
         "tips-report",
-        "expense-report"
+        "expense-report",
+        "inventory-products-report",
+        "stock-orders-report",
+        "branch-stock-report",
+        "stock-distribution-report"
       ],
       "permissions": [
         "VIEW_DAILY_REPORTS",
@@ -526,7 +532,8 @@
         "VIEW_STAFF_REPORTS",
         "VIEW_COMMISSION_REPORTS",
         "VIEW_TIPS_REPORTS",
-        "VIEW_EXPENSE_REPORTS"
+        "VIEW_EXPENSE_REPORTS",
+        "VIEW_INVENTORY_REPORTS"
       ],
       "submenu": [
         {
@@ -594,6 +601,50 @@
             "VIEW_EXPENSE_REPORTS"
           ],
           "icon": "file-analytics"
+        },
+        {
+          "url": "center_user/reports/inventory-products-report",
+          "name": "inventory_products_report",
+          "slug": [
+            "inventory-products-report"
+          ],
+          "permissions": [
+            "VIEW_INVENTORY_REPORTS"
+          ],
+          "icon": "packages"
+        },
+        {
+          "url": "center_user/reports/stock-orders-report",
+          "name": "stock_orders_report",
+          "slug": [
+            "stock-orders-report"
+          ],
+          "permissions": [
+            "VIEW_INVENTORY_REPORTS"
+          ],
+          "icon": "truck-delivery"
+        },
+        {
+          "url": "center_user/reports/branch-stock-report",
+          "name": "branch_stock_report",
+          "slug": [
+            "branch-stock-report"
+          ],
+          "permissions": [
+            "VIEW_INVENTORY_REPORTS"
+          ],
+          "icon": "building-warehouse"
+        },
+        {
+          "url": "center_user/reports/stock-distribution-report",
+          "name": "stock_distribution_report",
+          "slug": [
+            "stock-distribution-report"
+          ],
+          "permissions": [
+            "VIEW_INVENTORY_REPORTS"
+          ],
+          "icon": "arrows-split-2"
         }
       ],
       "icon": "chart-infographic"

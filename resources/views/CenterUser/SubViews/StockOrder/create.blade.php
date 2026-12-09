@@ -121,9 +121,14 @@
                 <div class="row g-3 mb-4">
                     <div class="col-md-4">
                         <label for="source_type" class="lz-field-label">{{ __('field.stock_order_source') }} <span class="text-danger">*</span></label>
+                        @php
+                            $canSupplierSource = auth('center_user')->user()?->can('CREATE_STOCKORDERS_SUPPLIER', 'center_api');
+                        @endphp
                         <select id="source_type" class="form-control select2" required>
-                            <!-- <option value="supplier">{{ __('locale.suppliers') }}</option> -->
-                            <option value="main_stock">{{ __('field.main_stock') }}</option>
+                            @if ($canSupplierSource)
+                                <option value="supplier">{{ __('locale.suppliers') }}</option>
+                            @endif
+                            <option value="main_stock" @selected(!$canSupplierSource)>{{ __('field.main_stock') }}</option>
                         </select>
                     </div>
                     <div class="col-md-4" id="supplier-field">

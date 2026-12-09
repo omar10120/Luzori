@@ -16,6 +16,7 @@ class StockOrderDataTable extends DataTable
     private $model = 'StockOrder';
     private $plural = 'stockorders';
 
+
     public function dataTable(QueryBuilder $query): EloquentDataTable
     {
         return (new EloquentDataTable($query))

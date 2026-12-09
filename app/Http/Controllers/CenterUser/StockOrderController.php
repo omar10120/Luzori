@@ -76,6 +76,11 @@ class StockOrderController extends Controller
             return abort(403);
         }
 
+        if ($request->input('source_type') === 'supplier'
+            && !auth('center_user')->user()->can('CREATE_STOCKORDERS_SUPPLIER', 'center_api')) {
+            return abort(403);
+        }
+
         try {
             $order = $this->stockOrderService->create(
                 $request->validated(),

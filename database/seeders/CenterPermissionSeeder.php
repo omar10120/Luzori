@@ -578,7 +578,13 @@ class CenterPermissionSeeder extends Seeder
         Permission::create([
             'name' => 'VIEW_EXPENSE_REPORTS',
             'name_ar' => 'عرض تقارير المصروفات',
-            'group' => 'Reports', 
+            'group' => 'Reports',
+            'guard_name' => 'center',
+        ]);
+        Permission::create([
+            'name' => 'VIEW_INVENTORY_REPORTS',
+            'name_ar' => 'عرض تقارير المخزون',
+            'group' => 'Reports',
             'guard_name' => 'center',
         ]);
         Permission::create([
@@ -862,6 +868,12 @@ class CenterPermissionSeeder extends Seeder
         Permission::create([
             'name' => 'RECEPTION_RECEIVE_STOCKORDERS',
             'name_ar' => 'استلام الاستقبال لطلب المخزون',
+            'group' => 'Stock Orders',
+            'guard_name' => 'center',
+        ]);
+        Permission::create([
+            'name' => 'CREATE_STOCKORDERS_SUPPLIER',
+            'name_ar' => 'إنشاء طلب مخزون من مورد',
             'group' => 'Stock Orders',
             'guard_name' => 'center',
         ]);

@@ -555,6 +555,12 @@ class CenterUserPermissionSeeder extends Seeder
             'guard_name' => 'center_api',
         ]);
         Permission::create([
+            'name' => 'VIEW_INVENTORY_REPORTS',
+            'name_ar' => 'عرض تقارير المخزون',
+            'group' => 'Reports',
+            'guard_name' => 'center_api',
+        ]);
+        Permission::create([
             'name' => 'VIEW_COMMISSION',
             'name_ar' => 'عرض العمولات',
             'group' => 'Commission',
@@ -960,5 +966,6 @@ class CenterUserPermissionSeeder extends Seeder
             'guard_name' => 'center_api',
         ]);
         // END INVOICE SETTINGS
+        
     }
 }

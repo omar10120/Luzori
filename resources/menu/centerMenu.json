@@ -305,7 +305,8 @@
                 "VIEW_STAFF_REPORTS",
                 "VIEW_COMMISSION_REPORTS",
                 "VIEW_TIPS_REPORTS",
-                "VIEW_EXPENSE_REPORTS"
+                "VIEW_EXPENSE_REPORTS",
+                "VIEW_INVENTORY_REPORTS"
             ]
         },
         {
@@ -372,6 +373,50 @@
             ],
             "permissions": [
                 "VIEW_EXPENSE_REPORTS"
+            ]
+        },
+        {
+            "url": "center_user/reports/inventory-products-report",
+            "name": "inventory_products_report",
+            "icon": "link",
+            "slug": [
+                "inventory-products-report"
+            ],
+            "permissions": [
+                "VIEW_INVENTORY_REPORTS"
+            ]
+        },
+        {
+            "url": "center_user/reports/stock-orders-report",
+            "name": "stock_orders_report",
+            "icon": "link",
+            "slug": [
+                "stock-orders-report"
+            ],
+            "permissions": [
+                "VIEW_INVENTORY_REPORTS"
+            ]
+        },
+        {
+            "url": "center_user/reports/branch-stock-report",
+            "name": "branch_stock_report",
+            "icon": "link",
+            "slug": [
+                "branch-stock-report"
+            ],
+            "permissions": [
+                "VIEW_INVENTORY_REPORTS"
+            ]
+        },
+        {
+            "url": "center_user/reports/stock-distribution-report",
+            "name": "stock_distribution_report",
+            "icon": "link",
+            "slug": [
+                "stock-distribution-report"
+            ],
+            "permissions": [
+                "VIEW_INVENTORY_REPORTS"
             ]
         }
     ]

@@ -38,6 +38,7 @@ use App\Http\Controllers\CenterUser\CenterUserRoleController;
 use App\Http\Controllers\CenterUser\Report\CommissionReportController;
 use App\Http\Controllers\CenterUser\Report\DailyReportController;
 use App\Http\Controllers\CenterUser\Report\ExpenseReportController;
+use App\Http\Controllers\CenterUser\Report\InventoryReportController;
 use App\Http\Controllers\CenterUser\Report\SalesReportController;
 use App\Http\Controllers\CenterUser\Report\StaffReportController;
 use App\Http\Controllers\CenterUser\Report\TipsReportController;
@@ -501,6 +502,12 @@ Route::group(['middleware' => ['auth_center_user:center_user', 'trusted_device']
         });
         Route::controller(ExpenseReportController::class)->group(function () {
             Route::get('expense-report', 'expense_report')->name('expense-report');
+        });
+        Route::controller(InventoryReportController::class)->group(function () {
+            Route::get('inventory-products-report', 'products_report')->name('inventory-products-report');
+            Route::get('stock-orders-report', 'stock_orders_report')->name('stock-orders-report');
+            Route::get('branch-stock-report', 'branch_stock_report')->name('branch-stock-report');
+            Route::get('stock-distribution-report', 'stock_distribution_report')->name('stock-distribution-report');
         });
     });
 
