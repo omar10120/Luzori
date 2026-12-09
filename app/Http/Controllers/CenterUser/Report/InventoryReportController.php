@@ -28,8 +28,11 @@ class InventoryReportController extends Controller
         $endDate = $request->get('end_date');
         $selected_branch = $branchId;
 
-        $kpis = $this->buildKpis($branchId);
         $products = $this->buildProductsRows($branchId, $startDate, $endDate);
+        $kpis = $this->buildKpis($branchId);
+        if (!empty($startDate) || !empty($endDate)) {
+            $kpis['total_products'] = $products->count();
+        }
 
         $template = (string) view('CenterUser.SubViews.Report.template.inventory_products_report', compact(
             'products',
@@ -347,6 +350,17 @@ class InventoryReportController extends Controller
                 $q->whereDate('created_at', '<=', $endDate);
             }
         };
+
+        $hasDateFilter = !empty($startDate) || !empty($endDate);
+        if ($hasDateFilter) {
+            // Only products with inventory activity inside the selected range.
+            $query->whereHas('inventoryMovements', function ($q) use ($branchId, $applyMovementDates) {
+                if ($branchId) {
+                    $q->where('branch_id', $branchId);
+                }
+                $applyMovementDates($q);
+            });
+        }
 
         return $query
             ->withSum([
