@@ -35,6 +35,8 @@ class InventoryMovement extends Model
     public const TYPE_TRANSFER_OUT = 'transfer_out';
     public const TYPE_TRANSFER_IN = 'transfer_in';
     public const TYPE_INITIAL = 'initial';
+    public const TYPE_DAMAGED = 'damaged';
+    public const TYPE_CONSUMPTION = 'consumption';
 
     public function product(): BelongsTo
     {

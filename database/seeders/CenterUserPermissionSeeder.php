@@ -847,6 +847,51 @@ class CenterUserPermissionSeeder extends Seeder
         ]);
         // END STOCKORDERS
 
+        // START STOCK ISSUES
+        Permission::create([
+            'name' => 'VIEW_STOCKISSUES',
+            'name_ar' => 'عرض صرف المخزون',
+            'group' => 'Stock Issues',
+            'guard_name' => 'center_api',
+        ]);
+        Permission::create([
+            'name' => 'CREATE_STOCKISSUES',
+            'name_ar' => 'إضافة صرف مخزون',
+            'group' => 'Stock Issues',
+            'guard_name' => 'center_api',
+        ]);
+        Permission::create([
+            'name' => 'UPDATE_STOCKISSUES',
+            'name_ar' => 'تعديل صرف مخزون',
+            'group' => 'Stock Issues',
+            'guard_name' => 'center_api',
+        ]);
+        Permission::create([
+            'name' => 'POST_STOCKISSUES',
+            'name_ar' => 'ترحيل صرف مخزون',
+            'group' => 'Stock Issues',
+            'guard_name' => 'center_api',
+        ]);
+        Permission::create([
+            'name' => 'REVERSE_STOCKISSUES',
+            'name_ar' => 'عكس صرف مخزون',
+            'group' => 'Stock Issues',
+            'guard_name' => 'center_api',
+        ]);
+        Permission::create([
+            'name' => 'DELETE_STOCKISSUES',
+            'name_ar' => 'حذف صرف مخزون',
+            'group' => 'Stock Issues',
+            'guard_name' => 'center_api',
+        ]);
+        Permission::create([
+            'name' => 'CREATE_STOCKISSUES_MAIN_STOCK',
+            'name_ar' => 'صرف من المخزون الرئيسي',
+            'group' => 'Stock Issues',
+            'guard_name' => 'center_api',
+        ]);
+        // END STOCK ISSUES
+
         // START MAIN STOCK
         Permission::create([
             'name' => 'VIEW_MAINSTOCKS',

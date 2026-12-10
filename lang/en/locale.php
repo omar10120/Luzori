@@ -62,6 +62,8 @@ return [
     'stocktakes'                        => 'Stocktakes',
     'stockorders'                       => 'Stock Orders',
     'stockorder'                        => 'Stock Order',
+    'stockissues'                       => 'Stock Issues',
+    'stockissue'                        => 'Stock Issue',
     'mainstocks'                        => 'Main Stock',
     'inventorymovements'                => 'Inventory Movements',
     'inventorymovement'                 => 'Inventory Movement',

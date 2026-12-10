@@ -62,6 +62,8 @@ return [
     'stocktakes'                        => 'المخزون',
     'stockorders'                       => 'طلبات المخزون',
     'stockorder'                        => 'طلب مخزون',
+    'stockissues'                       => 'صرف المخزون',
+    'stockissue'                        => 'صرف مخزون',
     'mainstocks'                        => 'المخزون الرئيسي',
     'inventorymovements'                => 'حركة المخزون',
     'inventorymovement'                 => 'حركة مخزون',

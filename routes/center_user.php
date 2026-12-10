@@ -27,6 +27,7 @@ use App\Http\Controllers\CenterUser\ProductController;
 use App\Http\Controllers\CenterUser\ServiceController;
 use App\Http\Controllers\CenterUser\StocktakeController;
 use App\Http\Controllers\CenterUser\StockOrderController;
+use App\Http\Controllers\CenterUser\StockIssueController;
 use App\Http\Controllers\CenterUser\InventoryMovementController;
 use App\Http\Controllers\CenterUser\MainStockController;
 use App\Http\Controllers\CenterUser\ShiftController;
@@ -325,6 +326,20 @@ Route::group(['middleware' => ['auth_center_user:center_user', 'trusted_device']
             Route::get('receive/{id}', 'receive')->name('receive');
             Route::post('receive/{id}', 'receiveStore')->name('receive.store');
             Route::post('reception-receive/{id}', 'receptionReceive')->name('receptionReceive');
+            Route::get('show/{id}', 'show')->name('show');
+        });
+    });
+
+    Route::group(['prefix' => 'stockissues', 'as' => 'stockissues.'], function () {
+        Route::controller(StockIssueController::class)->group(function () {
+            Route::get('index', 'index')->name('index');
+            Route::get('create', 'create')->name('create');
+            Route::get('edit/{id}', 'edit')->name('edit');
+            Route::post('updateOrCreate', 'updateOrCreate')->name('updateOrCreate');
+            Route::get('products', 'products')->name('products');
+            Route::post('post/{id}', 'post')->name('post');
+            Route::post('reverse/{id}', 'reverse')->name('reverse');
+            Route::delete('destroy/{id}', 'destroy')->name('destroy');
             Route::get('show/{id}', 'show')->name('show');
         });
     });

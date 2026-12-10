@@ -29,6 +29,7 @@
         "VIEW_BUYPRODUCTS",
         "VIEW_STOCKTAKES",
         "VIEW_STOCKORDERS",
+        "VIEW_STOCKISSUES",
         "VIEW_MAINSTOCKS",
         "VIEW_INVENTORYMOVEMENTS",
         "VIEW_DAILY_REPORTS",
@@ -197,6 +198,7 @@
         "buyproducts",
         "stocktakes",
         "stockorders",
+        "stockissues",
         "mainstocks",
         "inventorymovements"
       ],
@@ -205,6 +207,7 @@
         "VIEW_BUYPRODUCTS",
         "VIEW_STOCKTAKES",
         "VIEW_STOCKORDERS",
+        "VIEW_STOCKISSUES",
         "VIEW_MAINSTOCKS",
         "VIEW_INVENTORYMOVEMENTS"
       ],
@@ -241,6 +244,17 @@
             "VIEW_STOCKORDERS"
           ],
           "icon": "truck-delivery"
+        },
+        {
+          "url": "center_user/stockissues/index",
+          "name": "stockissues",
+          "slug": [
+            "stockissues"
+          ],
+          "permissions": [
+            "VIEW_STOCKISSUES"
+          ],
+          "icon": "package-off"
         },
         {
           "url": "center_user/inventorymovements/index",
