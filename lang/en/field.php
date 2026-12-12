@@ -672,6 +672,20 @@ return [
     'Choose Worker'          => 'Choose Worker',
     'is_required'            => 'is required',
     'between_0_800'          => 'Amount must be between 0 and 800',
-    'please_fill_tip_and_worker' => 'please fill tip and worker'
+    'please_fill_tip_and_worker' => 'please fill tip and worker',
+
+    'bookings_calendar'              => 'Bookings Calendar',
+    'include_cancelled'              => 'Include cancelled',
+    'no_appointments'                => 'No appointments for this day',
+    'view_sale'                      => 'View sale',
+    'day_view'                       => 'Day',
+    'calendar_loading'               => 'Loading calendar...',
+    'appointment_details'            => 'Appointment details',
+    'time_range'                     => 'Time',
+    'archived_worker'                => 'Archived',
+    'all_workers'                    => 'All team members',
+    'search_workers'                 => 'Search',
+    'selected_workers'               => 'Selected',
+    'workers_filter'                 => 'Team',
 
 ];

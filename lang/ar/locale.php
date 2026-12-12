@@ -49,6 +49,7 @@ return [
     'stock_orders_report'               => 'تقرير طلبات المخزون',
     'branch_stock_report'               => 'تقرير مخزون الفروع',
     'stock_distribution_report'         => 'تقرير توزيع واستلام المخزون',
+    'bookings_calendar'                 => 'تقويم الحجوزات',
     'booking_with_tips'                 => ' حجز مع بقشيش',
     'booking_details'                   => 'تفاصيل الحجز',
     'expenses'                          => 'المصاريف',

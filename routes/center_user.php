@@ -43,6 +43,7 @@ use App\Http\Controllers\CenterUser\Report\InventoryReportController;
 use App\Http\Controllers\CenterUser\Report\SalesReportController;
 use App\Http\Controllers\CenterUser\Report\StaffReportController;
 use App\Http\Controllers\CenterUser\Report\TipsReportController;
+use App\Http\Controllers\CenterUser\Report\BookingCalendarController;
 use App\Http\Controllers\CenterUser\InfoController;
 use App\Http\Controllers\CenterUser\PageController;
 use App\Http\Controllers\CenterUser\SettingController;
@@ -523,6 +524,12 @@ Route::group(['middleware' => ['auth_center_user:center_user', 'trusted_device']
             Route::get('stock-orders-report', 'stock_orders_report')->name('stock-orders-report');
             Route::get('branch-stock-report', 'branch_stock_report')->name('branch-stock-report');
             Route::get('stock-distribution-report', 'stock_distribution_report')->name('stock-distribution-report');
+        });
+        Route::controller(BookingCalendarController::class)->group(function () {
+            Route::get('bookings-calendar', 'index')->name('bookings-calendar');
+            Route::get('bookings-calendar/workers', 'resources')->name('bookings-calendar.workers');
+            Route::get('bookings-calendar/events', 'events')->name('bookings-calendar.events');
+            Route::get('bookings-calendar/detail/{id}', 'showDetail')->name('bookings-calendar.detail');
         });
     });
 

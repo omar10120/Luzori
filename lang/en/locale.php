@@ -49,6 +49,7 @@ return [
     'stock_orders_report'               => 'Stock Orders Report',
     'branch_stock_report'               => 'Branch Stock Report',
     'stock_distribution_report'         => 'Stock Distribution & Reception Report',
+    'bookings_calendar'                 => 'Bookings Calendar',
     'booking_with_tips'                 => 'Booking With Tips',
     'booking_details'                   => 'Booking Details',
     'expenses'                          => 'Expenses',

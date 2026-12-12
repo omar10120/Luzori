@@ -52,4 +52,34 @@ class Worker extends Model implements HasMedia
     {
         return $this->hasMany(Vacation::class);
     }
+
+    public function getInitialsAttribute(): string
+    {
+        $name = trim((string) $this->name);
+        if ($name === '') {
+            return '?';
+        }
+
+        $parts = preg_split('/\s+/', $name) ?: [];
+        if (count($parts) === 1) {
+            return mb_strtoupper(mb_substr($parts[0], 0, 2));
+        }
+
+        return mb_strtoupper(
+            mb_substr($parts[0], 0, 1) . mb_substr($parts[count($parts) - 1], 0, 1)
+        );
+    }
+
+    /**
+     * Calendar-safe avatar: own Worker media only (no auth/center fallbacks).
+     */
+    public function getAvatarUrlAttribute(): ?string
+    {
+        try {
+            $url = $this->getFirstMediaUrl(class_basename($this));
+            return $url !== '' ? $url : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
 }

@@ -663,18 +663,20 @@ return [
     'Choose Worker'          => 'اختر الموظف',
     'is_required'            => 'مطلوب',
     'between_0_800'          => 'يجب أن يكون المبلغ بين 0 و 800',
-    'please_fill_tip_and_worker' => 'الرجاء إضافة موظف و بقشيش'
-    
-    
-    
-    
+    'please_fill_tip_and_worker' => 'الرجاء إضافة موظف و بقشيش',
 
-    
-    
-    
-    
-    
-    
-
+    'bookings_calendar'              => 'تقويم الحجوزات',
+    'include_cancelled'              => 'إظهار الملغاة',
+    'no_appointments'                => 'لا توجد مواعيد لهذا اليوم',
+    'view_sale'                      => 'عرض الفاتورة',
+    'day_view'                       => 'يوم',
+    'calendar_loading'               => 'جاري تحميل التقويم...',
+    'appointment_details'            => 'تفاصيل الموعد',
+    'time_range'                     => 'الوقت',
+    'archived_worker'                => 'مؤرشف',
+    'all_workers'                    => 'كل أعضاء الفريق',
+    'search_workers'                 => 'بحث',
+    'selected_workers'               => 'محدد',
+    'workers_filter'                 => 'الفريق',
 
 ];

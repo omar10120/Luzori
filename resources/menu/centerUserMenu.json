@@ -39,6 +39,7 @@
         "VIEW_TIPS_REPORTS",
         "VIEW_EXPENSE_REPORTS",
         "VIEW_INVENTORY_REPORTS",
+        "VIEW_BOOKING_CALENDAR",
         "VIEW_INFOS",
         "VIEW_PAGES",
         "VIEW_SETTINGS",
@@ -538,7 +539,8 @@
         "inventory-products-report",
         "stock-orders-report",
         "branch-stock-report",
-        "stock-distribution-report"
+        "stock-distribution-report",
+        "bookings-calendar"
       ],
       "permissions": [
         "VIEW_DAILY_REPORTS",
@@ -547,7 +549,8 @@
         "VIEW_COMMISSION_REPORTS",
         "VIEW_TIPS_REPORTS",
         "VIEW_EXPENSE_REPORTS",
-        "VIEW_INVENTORY_REPORTS"
+        "VIEW_INVENTORY_REPORTS",
+        "VIEW_BOOKING_CALENDAR"
       ],
       "submenu": [
         {
@@ -659,6 +662,17 @@
             "VIEW_INVENTORY_REPORTS"
           ],
           "icon": "arrows-split-2"
+        },
+        {
+          "url": "center_user/reports/bookings-calendar",
+          "name": "bookings_calendar",
+          "slug": [
+            "bookings-calendar"
+          ],
+          "permissions": [
+            "VIEW_BOOKING_CALENDAR"
+          ],
+          "icon": "calendar-event"
         }
       ],
       "icon": "chart-infographic"
