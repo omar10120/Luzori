@@ -427,7 +427,8 @@
     } catch (e) {}
 
     let allWorkers = Array.isArray(cfg.initialWorkers) ? cfg.initialWorkers.slice() : [];
-    let selectedWorkerIds = new Set(); // empty = all
+    let selectAllWorkers = true; // master "All team members"
+    let selectedWorkerIds = new Set(); // used only when selectAllWorkers === false
     let loadSeq = 0;
     let suppressReload = false;
 
@@ -445,8 +446,9 @@
         params.set('date', elDate.value || '');
         if (elBranch && elBranch.value) params.set('branch_id', elBranch.value);
         if (elInclude && elInclude.checked) params.set('include_cancelled', '1');
-        if (selectedWorkerIds.size > 0) {
-            params.set('worker_ids', Array.from(selectedWorkerIds).join(','));
+        if (!selectAllWorkers) {
+            // Explicit selection (may be empty = show none)
+            params.set('worker_ids', selectedWorkerIds.size ? Array.from(selectedWorkerIds).join(',') : '0');
         }
         return params;
     }
@@ -456,11 +458,20 @@
     }
 
     function updateWorkerButtonLabel() {
-        if (!selectedWorkerIds.size || selectedWorkerIds.size === allWorkers.length) {
+        if (selectAllWorkers) {
             elWorkerBtnLabel.textContent = cfg.labels.allWorkers;
             return;
         }
+        if (!selectedWorkerIds.size) {
+            elWorkerBtnLabel.textContent = cfg.labels.selectedWorkers + ' (0)';
+            return;
+        }
         elWorkerBtnLabel.textContent = cfg.labels.selectedWorkers + ' (' + selectedWorkerIds.size + ')';
+    }
+
+    function isWorkerChecked(id) {
+        if (selectAllWorkers) return true;
+        return selectedWorkerIds.has(String(id));
     }
 
     function renderWorkerFilter(workers) {
@@ -470,7 +481,7 @@
 
         allWorkers.forEach(function (w) {
             if (q && String(w.name || '').toLowerCase().indexOf(q) === -1) return;
-            const checked = selectedWorkerIds.size === 0 || selectedWorkerIds.has(String(w.id));
+            const checked = isWorkerChecked(w.id);
             const li = document.createElement('li');
             const avatar = w.image
                 ? '<img class="bc-mini-avatar" src="' + escapeAttr(w.image) + '" alt="">'
@@ -482,8 +493,7 @@
             elWorkerList.appendChild(li);
         });
 
-        const allChecked = selectedWorkerIds.size === 0 || selectedWorkerIds.size === allWorkers.length;
-        elWorkerAll.checked = allChecked;
+        elWorkerAll.checked = selectAllWorkers;
         updateWorkerButtonLabel();
     }
 
@@ -651,7 +661,13 @@
 
     elWorkerAll.addEventListener('change', function () {
         if (suppressReload) return;
-        selectedWorkerIds = new Set();
+        if (elWorkerAll.checked) {
+            selectAllWorkers = true;
+            selectedWorkerIds = new Set();
+        } else {
+            selectAllWorkers = false;
+            selectedWorkerIds = new Set(); // none selected
+        }
         renderWorkerFilter(allWorkers);
         reload();
     });
@@ -661,15 +677,16 @@
         if (!cb || suppressReload) return;
 
         const checks = Array.from(elWorkerList.querySelectorAll('.bc-worker-check'));
-        const checked = checks.filter(function (c) { return c.checked; }).map(function (c) { return c.getAttribute('data-id'); });
+        const checked = checks.filter(function (c) { return c.checked; }).map(function (c) { return String(c.getAttribute('data-id')); });
 
-        if (!checked.length || checked.length === allWorkers.length) {
+        if (checked.length === allWorkers.length && allWorkers.length > 0) {
+            selectAllWorkers = true;
             selectedWorkerIds = new Set();
-            elWorkerAll.checked = true;
         } else {
+            selectAllWorkers = false;
             selectedWorkerIds = new Set(checked);
-            elWorkerAll.checked = false;
         }
+        elWorkerAll.checked = selectAllWorkers;
         updateWorkerButtonLabel();
         reload();
     });
@@ -684,6 +701,7 @@
     document.getElementById('bcRefresh').addEventListener('click', reload);
     elDate.addEventListener('change', reload);
     elBranch.addEventListener('change', function () {
+        selectAllWorkers = true;
         selectedWorkerIds = new Set();
         reload();
     });

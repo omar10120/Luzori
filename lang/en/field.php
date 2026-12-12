@@ -683,7 +683,7 @@ return [
     'appointment_details'            => 'Appointment details',
     'time_range'                     => 'Time',
     'archived_worker'                => 'Archived',
-    'all_workers'                    => 'All team members',
+    'all_workers'                    => 'All Employees',
     'search_workers'                 => 'Search',
     'selected_workers'               => 'Selected',
     'workers_filter'                 => 'Team',

@@ -674,7 +674,7 @@ return [
     'appointment_details'            => 'تفاصيل الموعد',
     'time_range'                     => 'الوقت',
     'archived_worker'                => 'مؤرشف',
-    'all_workers'                    => 'كل أعضاء الفريق',
+    'all_workers'                    => 'كل الموظفين',
     'search_workers'                 => 'بحث',
     'selected_workers'               => 'محدد',
     'workers_filter'                 => 'الفريق',
