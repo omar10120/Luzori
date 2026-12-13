@@ -409,15 +409,23 @@ class BookingController extends Controller
                     $itemPrice = $isUsingPackage ? 0 : (float) $service->price;
                     $totalPrice += $itemPrice;
 
+                    // Nest under `services` (same shape as POS cart) so SalesService
+                    // writes BookingDetail._date / times / worker the calendar expects.
+                    $serviceDate = \Carbon\Carbon::parse($svc['date'])->toDateString();
                     $cartItems[] = [
                         'type' => 'service',
-                        'id' => $service->id,
-                        'name' => $service->name,
-                        'price' => $itemPrice,
-                        'worker_id' => $svc['worker_id'],
-                        'date' => $svc['date'],
-                        'from_time' => $svc['from_time'],
-                        'to_time' => $svc['to_time'],
+                        'services' => [[
+                            'id' => $service->id,
+                            'name' => $service->name,
+                            'price' => $itemPrice,
+                            'original_price' => (float) $service->price,
+                            'worker_id' => (int) $svc['worker_id'],
+                            'date' => $serviceDate,
+                            'from_time' => substr((string) $svc['from_time'], 0, 5),
+                            'to_time' => substr((string) $svc['to_time'], 0, 5),
+                            'commission' => null,
+                            'commission_type' => null,
+                        ]],
                         'payment_type' => $request->payment_type ?? ($isUsingPackage ? 'package' : 'service_cash'),
                         'client_name' => $clientName,
                         'client_mobile' => $tenantUser->phone,

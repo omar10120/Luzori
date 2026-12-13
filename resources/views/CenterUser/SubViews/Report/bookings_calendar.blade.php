@@ -234,6 +234,16 @@
             overflow: hidden;
             text-overflow: ellipsis;
         }
+        .bc-event-actions {
+            display: flex;
+            gap: .25rem;
+            margin-top: .25rem;
+        }
+        .bc-event-actions .btn {
+            padding: .1rem .35rem;
+            font-size: .65rem;
+            line-height: 1.2;
+        }
         .bc-empty {
             padding: 3rem 1rem;
             text-align: center;
@@ -376,12 +386,17 @@
         salePanelUrlTemplate: @json($salePanelUrlTemplate),
         pxPerMinute: {{ (float) $pxPerMinute }},
         initialWorkers: @json($initialWorkers ?? []),
+        canUpdateBookings: @json((bool) ($canUpdateBookings ?? false)),
+        confirmUrl: @json($confirmUrl ?? ''),
+        rejectUrl: @json($rejectUrl ?? ''),
         labels: {
             noAppointments: @json(__('field.no_appointments')),
             archived: @json(__('field.archived_worker')),
             allWorkers: @json(__('field.all_workers')),
             selectedWorkers: @json(__('field.selected_workers')),
             loadingError: @json(__('field.no_data_found')),
+            confirm: @json(__('general.confirm')),
+            reject: @json(__('general.reject')),
         }
     };
 
@@ -535,14 +550,23 @@
                 const laneCount = Math.max(1, ev.lane_count || 1);
                 const widthPct = 100 / laneCount;
                 const leftPct = lane * widthPct;
+                var actionsHtml = '';
+                if (ev.can_update_status && cfg.canUpdateBookings && cfg.confirmUrl && cfg.rejectUrl && ev.booking_id) {
+                    actionsHtml = '<div class="bc-event-actions">'
+                        + '<button type="button" class="btn btn-success btn-xs bc-status-btn" data-action="confirm" data-booking-id="' + ev.booking_id + '" title="' + escapeAttr(cfg.labels.confirm) + '"><i class="ti ti-check"></i></button>'
+                        + '<button type="button" class="btn btn-danger btn-xs bc-status-btn" data-action="reject" data-booking-id="' + ev.booking_id + '" title="' + escapeAttr(cfg.labels.reject) + '"><i class="ti ti-x"></i></button>'
+                        + '</div>';
+                }
                 html += '<div class="bc-event is-' + (ev.status || 'confirmed') + '" data-id="' + ev.id + '"'
                     + (ev.sale_id ? (' data-sale-id="' + ev.sale_id + '"') : '')
+                    + (ev.booking_id ? (' data-booking-id="' + ev.booking_id + '"') : '')
                     + ' style="top:' + top + 'px;height:' + h + 'px;'
                     + 'inset-inline-start:calc(' + leftPct + '% + 2px);'
                     + 'width:calc(' + widthPct + '% - 4px);">'
                     + '<div class="bc-event-time">' + escapeHtml(ev.from_time) + ' - ' + escapeHtml(ev.to_time) + '</div>'
                     + '<div class="bc-event-customer">' + escapeHtml(ev.customer_name) + '</div>'
                     + '<div class="bc-event-service">' + escapeHtml(ev.service_name) + '</div>'
+                    + actionsHtml
                     + '</div>';
             });
             html += '</div>';
@@ -552,8 +576,22 @@
 
         elGrid.querySelectorAll('.bc-event').forEach(function (node) {
             node.addEventListener('click', function (e) {
+                if (e.target.closest('.bc-status-btn')) return;
                 e.stopPropagation();
                 openAppointment(this.getAttribute('data-id'), this.getAttribute('data-sale-id'));
+            });
+        });
+
+        elGrid.querySelectorAll('.bc-status-btn').forEach(function (btn) {
+            btn.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                var action = this.getAttribute('data-action');
+                var bookingId = this.getAttribute('data-booking-id');
+                var url = action === 'reject' ? cfg.rejectUrl : cfg.confirmUrl;
+                if (typeof window.lzBookingStatusAction === 'function') {
+                    window.lzBookingStatusAction(url, bookingId);
+                }
             });
         });
     }
@@ -611,16 +649,23 @@
                 status_tone: d.status === 'pending' ? 'warning' : (d.status === 'confirmed' ? 'success' : 'secondary'),
                 subtotal: '-', tax: '-', tip: '-', tip_label: '-', total: '-',
                 bookings: [{
+                    booking_id: d.booking_id,
+                    booking_detail_id: d.booking_detail_id || d.id,
                     service: d.service_name,
                     worker: d.worker_name,
                     date: d.booking_date,
                     time: (d.from_time || '') + ' - ' + (d.to_time || ''),
                     price: '-',
                     tip: '-',
-                    status: d.status
+                    status: d.status,
+                    status_key: d.status,
+                    source: d.booking_source || 'inside_booking'
                 }],
                 products: [], packages: [], coupons: [],
-                notes: d.notes || ''
+                notes: d.notes || '',
+                can_update_bookings: !!(d.can_update_status && cfg.canUpdateBookings),
+                confirm_url: cfg.confirmUrl,
+                reject_url: cfg.rejectUrl
             }, { focusSection: 'bookings' });
         } catch (e) {
             console.error('openAppointment', e);
@@ -724,6 +769,10 @@
         reload();
     });
     elInclude.addEventListener('change', reload);
+
+    window.lzOnBookingStatusChanged = function () {
+        reload();
+    };
 
     if (allWorkers.length) {
         render({

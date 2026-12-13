@@ -587,6 +587,11 @@ class SalesService
         if (empty($bookingDate)) {
             throw new \Exception('Booking date is required');
         }
+        try {
+            $bookingDate = \Carbon\Carbon::parse($bookingDate)->toDateString();
+        } catch (\Throwable $e) {
+            // keep raw string
+        }
     
         $booking = Booking::create([
             'booking_date' => $bookingDate,
@@ -673,16 +678,23 @@ class SalesService
                     }
                 }
     
+                $detailDate = $svc['date'] ?? $bookingDate;
+                try {
+                    $detailDate = \Carbon\Carbon::parse($detailDate)->toDateString();
+                } catch (\Throwable $e) {
+                    $detailDate = (string) $detailDate;
+                }
+
                 $bookingDetail = BookingDetail::create([
                     'booking_id' => $booking->id,
                     'service_id' => $service->id,
                     'price' =>  $service->price,
-                    '_date' => $svc['date'] ?? $bookingDate,
+                    '_date' => $detailDate,
                     'worker_id' => $svc['worker_id'],
                     'is_free' => ($is_free || $coveredByPackage),
                     'tip' =>  $current_tip,
-                    'from_time' => $svc['from_time'],
-                    'to_time' => $svc['to_time'],
+                    'from_time' => substr((string) $svc['from_time'], 0, 5),
+                    'to_time' => substr((string) $svc['to_time'], 0, 5),
                     'commission' => $commissionValue,
                     'commission_type' => $commissionTypeValue,
                     'booking_source' => $item['booking_source'] ?? 'inside_booking',
@@ -759,16 +771,23 @@ class SalesService
                 }
             }
     
+            $detailDate = $item['date'] ?? $bookingDate;
+            try {
+                $detailDate = \Carbon\Carbon::parse($detailDate)->toDateString();
+            } catch (\Throwable $e) {
+                $detailDate = (string) $detailDate;
+            }
+
             $bookingDetail = BookingDetail::create([
                 'booking_id' => $booking->id,
                 'service_id' => $service->id,
                 'price' =>  $service->price,
-                '_date' => $item['date'],
+                '_date' => $detailDate,
                 'tip' =>  $current_tip,
                 'is_free' => ($is_free || $coveredByPackage),
                 'worker_id' => $item['worker_id'],
-                'from_time' => $item['from_time'],
-                'to_time' => $item['to_time'],
+                'from_time' => substr((string) $item['from_time'], 0, 5),
+                'to_time' => substr((string) $item['to_time'], 0, 5),
                 'commission' => $commissionValue,
                 'commission_type' => $commissionTypeValue,
                 'booking_source' => $item['booking_source'] ?? 'inside_booking',

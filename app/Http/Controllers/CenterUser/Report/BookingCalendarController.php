@@ -29,6 +29,7 @@ class BookingCalendarController extends Controller
         $isMain = (int) get_user_role() === 1;
         $lockedBranchId = $isMain ? null : (auth('center_user')->user()?->branch_id);
         $workers = $this->buildWorkerColumns($branchId, collect(), []);
+        $canUpdateBookings = (bool) auth('center_user')->user()?->can('UPDATE_BOOKINGS', 'center_api');
 
         return view('CenterUser.SubViews.Report.bookings_calendar', [
             'branches' => $branches,
@@ -37,6 +38,9 @@ class BookingCalendarController extends Controller
             'isMain' => $isMain,
             'lockedBranchId' => $lockedBranchId,
             'initialWorkers' => $workers->values()->all(),
+            'canUpdateBookings' => $canUpdateBookings,
+            'confirmUrl' => route('center_user.bookings.confirm'),
+            'rejectUrl' => route('center_user.bookings.reject'),
             'eventsUrl' => route('center_user.reports.bookings-calendar.events'),
             'workersUrl' => route('center_user.reports.bookings-calendar.workers'),
             'detailUrlTemplate' => route('center_user.reports.bookings-calendar.detail', ['id' => '__ID__']),
@@ -337,9 +341,12 @@ class BookingCalendarController extends Controller
                 });
             })
             ->where(function ($q) use ($date) {
+                // Match detail day (API + POS store Y-m-d on `_date`)
                 $q->where('_date', $date)
+                    ->orWhereRaw('TRIM(`_date`) = ?', [$date])
                     ->orWhere('_date', 'like', $date . '%')
-                    ->orWhereRaw('DATE(_date) = ?', [$date])
+                    ->orWhereRaw('DATE(`_date`) = ?', [$date])
+                    // Fallback: empty detail date → booking header date
                     ->orWhere(function ($fallback) use ($date) {
                         $fallback->where(function ($d) {
                             $d->whereNull('_date')
@@ -347,6 +354,19 @@ class BookingCalendarController extends Controller
                                 ->orWhere('_date', '0000-00-00');
                         })->whereHas('booking', function ($b) use ($date) {
                             $b->whereDate('booking_date', $date);
+                        });
+                    })
+                    // Also surface rows when header booking_date is this day and
+                    // detail `_date` is missing/mismatched but same calendar day after parse.
+                    ->orWhere(function ($header) use ($date) {
+                        $header->whereHas('booking', function ($b) use ($date) {
+                            $b->whereDate('booking_date', $date);
+                        })->where(function ($d) use ($date) {
+                            $d->whereNull('_date')
+                                ->orWhere('_date', '')
+                                ->orWhere('_date', $date)
+                                ->orWhereRaw('DATE(`_date`) = ?', [$date])
+                                ->orWhereRaw('DATE(STR_TO_DATE(`_date`, "%Y-%m-%d")) = ?', [$date]);
                         });
                     });
             })
@@ -357,6 +377,7 @@ class BookingCalendarController extends Controller
             ->where('from_time', '!=', '')
             ->where('to_time', '!=', '');
 
+        // Show pending + confirmed (API outside bookings are pending); hide rejected
         if (!$includeCancelled) {
             $query->where(function ($q) {
                 $q->whereNull('status')
@@ -504,6 +525,12 @@ class BookingCalendarController extends Controller
             ?? $detail->service?->translation?->name
             ?? '-';
 
+        $bookingSource = (string) ($detail->booking_source ?? 'inside_booking');
+        $canUpdateStatus = !$isCancelled
+            && $status === 'pending'
+            && $bookingSource === 'outside_booking'
+            && (bool) auth('center_user')->user()?->can('UPDATE_BOOKINGS', 'center_api');
+
         return [
             'id' => (int) $detail->id,
             'booking_detail_id' => (int) $detail->id,
@@ -526,7 +553,8 @@ class BookingCalendarController extends Controller
             'duration_minutes' => $toMinutes - $fromMinutes,
             'status' => $status,
             'notes' => (string) ($booking->notes ?? ''),
-            'booking_source' => (string) ($detail->booking_source ?? ''),
+            'booking_source' => $bookingSource,
+            'can_update_status' => $canUpdateStatus,
         ];
     }
 

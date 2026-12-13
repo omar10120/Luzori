@@ -217,6 +217,16 @@
         border-color: #9a6923;
         color: #002b26;
     }
+    .lz-sale-status-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-top: 0.65rem;
+    }
+    .lz-sale-status-actions .btn {
+        font-size: 0.78rem;
+        font-weight: 700;
+    }
 </style>
 
 <div class="lz-sale-drawer" tabindex="-1" id="saleDetailsOffcanvas" aria-labelledby="saleDetailsOffcanvasLabel" aria-hidden="true">
@@ -275,7 +285,17 @@
         status: @json(__('field.status')),
         finance: @json(__('field.financial_summary')),
         saleTitle: @json(__('field.sale_information')),
-        showFallback: @json(url('/center_user/sales/show'))
+        showFallback: @json(url('/center_user/sales/show')),
+        updateStatus: @json(__('field.booking_status') ?? __('field.status')),
+        confirm: @json(__('general.confirm')),
+        reject: @json(__('general.reject')),
+        sureEdit: @json(__('admin.sure_edit')),
+        yes: @json(__('general.yes')),
+        cancel: @json(__('general.cancel')),
+        success: @json(__('general.success')),
+        error: @json(__('general.error')),
+        errorOccurred: @json(__('general.error_occurred')),
+        csrf: @json(csrf_token())
     };
 
     function esc(str) {
@@ -333,6 +353,95 @@
         return rows.length ? tableHtml(headers, rows) : '<div class="lz-sale-drawer-empty">' + labels.empty + '</div>';
     }
 
+    function pendingBookingIds(data) {
+        var seen = {};
+        var ids = [];
+        (data.bookings || []).forEach(function (b) {
+            var id = b.booking_id;
+            if (!id || seen[id]) return;
+            if (b.status_key === 'pending' && b.source === 'outside_booking') {
+                seen[id] = true;
+                ids.push(id);
+            }
+        });
+        return ids;
+    }
+
+    function renderStatusActions(data) {
+        if (!data.can_update_bookings) return '';
+        var ids = pendingBookingIds(data);
+        if (!ids.length || !data.confirm_url || !data.reject_url) return '';
+
+        var html = '<div class="lz-sale-status-actions">';
+        ids.forEach(function (bookingId) {
+            html += '<button type="button" class="btn btn-success btn-sm lz-booking-confirm-btn" data-url="' + esc(data.confirm_url) + '" data-id="' + bookingId + '">'
+                + '<i class="ti ti-check me-1"></i>' + esc(labels.confirm) + '</button>';
+            html += '<button type="button" class="btn btn-danger btn-sm lz-booking-reject-btn" data-url="' + esc(data.reject_url) + '" data-id="' + bookingId + '">'
+                + '<i class="ti ti-x me-1"></i>' + esc(labels.reject) + '</button>';
+        });
+        html += '</div>';
+        return html;
+    }
+
+    function bookingStatusAction(url, id) {
+        if (!url || !id) return;
+        var run = function () {
+            var body = new URLSearchParams();
+            body.set('id', id);
+            body.set('_token', labels.csrf);
+            fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': labels.csrf
+                },
+                credentials: 'same-origin',
+                body: body.toString()
+            }).then(function (res) {
+                return res.json().then(function (json) {
+                    return { ok: res.ok, json: json };
+                }).catch(function () {
+                    return { ok: res.ok, json: {} };
+                });
+            }).then(function (result) {
+                if (!result.ok) {
+                    throw new Error((result.json && result.json.message) || labels.errorOccurred);
+                }
+                if (window.Swal) {
+                    Swal.fire({ title: labels.success, icon: 'success', timer: 2000, showConfirmButton: false });
+                }
+                closeSidePanel();
+                if (typeof window.lzOnBookingStatusChanged === 'function') {
+                    window.lzOnBookingStatusChanged();
+                } else if (window.jQuery && jQuery.fn.dataTable) {
+                    try { jQuery('.table').DataTable().ajax.reload(null, false); } catch (e) {}
+                }
+            }).catch(function (err) {
+                if (window.Swal) {
+                    Swal.fire({ title: labels.error, text: err.message || labels.errorOccurred, icon: 'error' });
+                } else {
+                    alert(err.message || labels.errorOccurred);
+                }
+            });
+        };
+
+        if (window.Swal) {
+            Swal.fire({
+                title: labels.sureEdit,
+                icon: 'warning',
+                showDenyButton: true,
+                confirmButtonText: labels.yes,
+                denyButtonText: labels.cancel
+            }).then(function (result) {
+                if (result.isConfirmed) run();
+            });
+        } else if (window.confirm(labels.sureEdit)) {
+            run();
+        }
+    }
+
     function ensureDrawerOnBody() {
         if (offcanvasEl.parentElement !== document.body) {
             document.body.appendChild(offcanvasEl);
@@ -388,7 +497,8 @@
         financeHtml += '<div class="lz-sale-drawer-item"><div><span class="lz-item-name">' + esc(labels.total) + '</span></div><span class="lz-item-price" style="font-weight:800;color:#002b26;">' + esc(data.total || labels.empty) + '</span></div>';
         html += section('ti-report-money', labels.finance, financeHtml, 'finance');
 
-        html += section('ti-scissors', labels.services, sectionDetailsTable('bookings', data.bookings), 'bookings');
+        var bookingsHtml = sectionDetailsTable('bookings', data.bookings) + renderStatusActions(data);
+        html += section('ti-scissors', labels.services, bookingsHtml, 'bookings');
         html += section('ti-package', labels.packages, sectionDetailsTable('packages', data.packages), 'packages');
         html += section('ti-shopping-bag', labels.products, sectionDetailsTable('products', data.products), 'products');
         html += section('ti-ticket', labels.coupons, sectionDetailsTable('coupons', data.coupons), 'coupons');
@@ -431,8 +541,19 @@
     var closeBtn = document.getElementById('saleDetailsCloseBtn');
     if (closeBtn) closeBtn.addEventListener('click', closeSidePanel);
 
+    document.addEventListener('click', function (e) {
+        var btn = e.target && e.target.closest
+            ? e.target.closest('.lz-booking-confirm-btn, .lz-booking-reject-btn')
+            : null;
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        bookingStatusAction(btn.getAttribute('data-url'), btn.getAttribute('data-id'));
+    });
+
     window.lzOpenSalePanelData = openSidePanel;
     window.lzCloseSalePanel = closeSidePanel;
+    window.lzBookingStatusAction = bookingStatusAction;
     ensureDrawerOnBody();
 })();
 </script>

@@ -645,6 +645,8 @@ JS;
                 $time = ($from !== '' || $to !== '') ? trim($from . ' - ' . $to) : '-';
 
                 $details[] = [
+                    'booking_id' => (int) $booking->id,
+                    'booking_detail_id' => (int) $detail->id,
                     'service' => (string) ($detail->service?->translation?->name ?? $detail->service?->name ?? 'N/A'),
                     'worker' => (string) ($detail->worker?->name ?? '-'),
                     'date' => (string) ($detail->_date ?? $booking->booking_date ?? '-'),
@@ -991,6 +993,8 @@ JS;
             // keep url fallback
         }
 
+        $canUpdateBookings = (bool) auth('center_user')->user()?->can('UPDATE_BOOKINGS', 'center_api');
+
         $payload = [
             'id' => $saleId,
             'ref' => '#' . $saleId,
@@ -1015,6 +1019,9 @@ JS;
             'packages' => $packages,
             'coupons' => $coupons,
             'notes' => $meta['notes'],
+            'can_update_bookings' => $canUpdateBookings,
+            'confirm_url' => route('center_user.bookings.confirm'),
+            'reject_url' => route('center_user.bookings.reject'),
         ];
 
         $json = json_encode($payload);
