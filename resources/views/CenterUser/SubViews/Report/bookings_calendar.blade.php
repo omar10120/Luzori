@@ -76,29 +76,30 @@
             flex-shrink: 0;
         }
         
-        /* ── SINGLE PAGE SCROLL ── */
+        /* ── CALENDAR LAYOUT ── */
         .bc-shell {
             position: relative;
             border: 1px solid rgba(67, 89, 113, .12);
             border-radius: .5rem;
             background: #fff;
-            /* Removed fixed height and overflow so it expands and page scrolls */
+            /* Allow horizontal scroll, hide vertical scroll */
+            overflow-x: auto;
+            overflow-y: hidden; 
         }
         .bc-scroll {
-            /* Just a wrapper now, no scrolling */
             overflow: visible;
         }
         .bc-grid {
             display: grid;
-            /* Reduced 160px to 110px so more columns fit on screen */
-            grid-template-columns: 72px repeat(var(--bc-cols, 1), minmax(110px, 1fr));
-            width: 100%;
+            grid-template-columns: 72px repeat(var(--bc-cols, 1), minmax(160px, 1fr));
+            /* This ensures the grid stretches past 100% width if there are many workers */
+            min-width: max-content; 
             align-items: stretch;
         }
         .bc-corner,
         .bc-worker-head {
             position: sticky;
-            top: 0; /* Stick to the top of the viewport */
+            top: 0; /* Sticks to the top of the page */
             z-index: 10;
             background: #f8f9fb;
             border-bottom: 1px solid rgba(67, 89, 113, .12);
@@ -144,8 +145,7 @@
             position: relative;
             grid-column: 1 / -1;
             display: grid;
-            /* Must match the .bc-grid columns exactly */
-            grid-template-columns: 72px repeat(var(--bc-cols, 1), minmax(110px, 1fr));
+            grid-template-columns: 72px repeat(var(--bc-cols, 1), minmax(160px, 1fr));
         }
         .bc-hours {
             position: absolute;
@@ -172,7 +172,6 @@
             color: #697a8d;
             padding-inline: .4rem;
             text-align: end;
-            /* Solid background and z-index so it's not cut off */
             background: #fff;
             z-index: 5;
             font-weight: 600;
@@ -274,8 +273,12 @@
         @media (max-width: 767.98px) {
             .bc-grid,
             .bc-body {
-                grid-template-columns: 56px repeat(var(--bc-cols, 1), minmax(100px, 1fr));
+                grid-template-columns: 56px repeat(var(--bc-cols, 1), minmax(140px, 1fr));
+                min-width: max(100%, calc(56px + var(--bc-cols, 1) * 140px));
             }
+            .bc-time-label,
+            .bc-corner { width: 56px; }
+            .bc-hour-line { inset-inline-start: 56px; }
         }
     </style>
 @endsection
@@ -509,7 +512,6 @@
         elGrid.style.setProperty('--bc-cols', String(workers.length));
 
         // 👈 FIXED HEIGHT SCALING FOR PAGE SCROLL
-        // We use a fixed multiplier to make the calendar long enough to scroll naturally.
         const px = (data.px_per_minute || cfg.pxPerMinute) * 2.0; 
         const totalMins = windowCfg.total_minutes || 840;
         const height = totalMins * px;
