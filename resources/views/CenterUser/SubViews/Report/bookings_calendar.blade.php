@@ -363,17 +363,7 @@
         </div>
     </div>
 
-    <div class="modal fade" id="bcDetailModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">{{ __('field.appointment_details') }}</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body" id="bcDetailBody"></div>
-            </div>
-        </div>
-    </div>
+    @include('CenterUser.Components.sale-details-drawer')
 @endsection
 
 @section('page-script')
@@ -383,6 +373,7 @@
         eventsUrl: @json($eventsUrl),
         workersUrl: @json($workersUrl),
         detailUrlTemplate: @json($detailUrlTemplate),
+        salePanelUrlTemplate: @json($salePanelUrlTemplate),
         pxPerMinute: {{ (float) $pxPerMinute }},
         initialWorkers: @json($initialWorkers ?? []),
         labels: {
@@ -400,21 +391,12 @@
     const elGrid = document.getElementById('bcGrid');
     const elEmpty = document.getElementById('bcEmpty');
     const elLoading = document.getElementById('bcLoading');
-    const elDetailBody = document.getElementById('bcDetailBody');
     const elWorkerBtn = document.getElementById('bcWorkerBtn');
     const elWorkerBtnLabel = document.getElementById('bcWorkerBtnLabel');
     const elWorkerMenu = document.getElementById('bcWorkerMenu');
     const elWorkerSearch = document.getElementById('bcWorkerSearch');
     const elWorkerAll = document.getElementById('bcWorkerAll');
     const elWorkerList = document.getElementById('bcWorkerList');
-    const detailModalEl = document.getElementById('bcDetailModal');
-
-    let detailModal = null;
-    try {
-        if (detailModalEl && window.bootstrap && bootstrap.Modal) {
-            detailModal = new bootstrap.Modal(detailModalEl);
-        }
-    } catch (e) {}
 
     let allWorkers = Array.isArray(cfg.initialWorkers) ? cfg.initialWorkers.slice() : [];
     let selectAllWorkers = true;
@@ -554,6 +536,7 @@
                 const widthPct = 100 / laneCount;
                 const leftPct = lane * widthPct;
                 html += '<div class="bc-event is-' + (ev.status || 'confirmed') + '" data-id="' + ev.id + '"'
+                    + (ev.sale_id ? (' data-sale-id="' + ev.sale_id + '"') : '')
                     + ' style="top:' + top + 'px;height:' + h + 'px;'
                     + 'inset-inline-start:calc(' + leftPct + '% + 2px);'
                     + 'width:calc(' + widthPct + '% - 4px);">'
@@ -570,7 +553,7 @@
         elGrid.querySelectorAll('.bc-event').forEach(function (node) {
             node.addEventListener('click', function (e) {
                 e.stopPropagation();
-                openDetail(this.getAttribute('data-id'));
+                openAppointment(this.getAttribute('data-id'), this.getAttribute('data-sale-id'));
             });
         });
     }
@@ -584,21 +567,64 @@
         return escapeHtml(str).replace(/'/g, '&#39;');
     }
 
-    async function openDetail(id) {
-        if (!id) return;
-        elDetailBody.innerHTML = '<div class="text-center py-3"><div class="spinner-border spinner-border-sm"></div></div>';
-        if (detailModal) detailModal.show();
-        else if (detailModalEl) detailModalEl.classList.add('show');
+    async function openAppointment(detailId, saleId) {
+        if (!detailId && !saleId) return;
 
         try {
+            if (saleId && typeof window.lzOpenSalePanelData === 'function') {
+                const params = queryParams();
+                const url = cfg.salePanelUrlTemplate.replace('__ID__', encodeURIComponent(saleId)) + '?' + params.toString();
+                const res = await fetch(url, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                    credentials: 'same-origin'
+                });
+                if (!res.ok) throw new Error('sale-panel');
+                const json = await res.json();
+                window.lzOpenSalePanelData(json.data || json, { focusSection: 'bookings' });
+                return;
+            }
+
+            // Fallback: booking without sale — build a minimal panel from detail JSON
+            if (!detailId || typeof window.lzOpenSalePanelData !== 'function') return;
             const params = queryParams();
-            params.set('html', '1');
-            const url = cfg.detailUrlTemplate.replace('__ID__', encodeURIComponent(id)) + '?' + params.toString();
-            const res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' } });
+            const url = cfg.detailUrlTemplate.replace('__ID__', encodeURIComponent(detailId)) + '?' + params.toString();
+            const res = await fetch(url, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                credentials: 'same-origin'
+            });
             if (!res.ok) throw new Error('detail');
-            elDetailBody.innerHTML = await res.text();
+            const json = await res.json();
+            const d = json.data || {};
+            window.lzOpenSalePanelData({
+                id: d.sale_id || '',
+                ref: d.booking_id ? ('#' + d.booking_id) : '#',
+                show_url: d.sale_url || '#',
+                branch: d.branch_name || '-',
+                client: d.customer_name || '-',
+                phone: d.customer_mobile || '-',
+                payment: '-',
+                worker: d.worker_name || '-',
+                booking_by: '-',
+                booking_employees: d.worker_name ? [d.worker_name] : [],
+                created_at: d.booking_date || '-',
+                status_label: d.status || '-',
+                status_tone: d.status === 'pending' ? 'warning' : (d.status === 'confirmed' ? 'success' : 'secondary'),
+                subtotal: '-', tax: '-', tip: '-', tip_label: '-', total: '-',
+                bookings: [{
+                    service: d.service_name,
+                    worker: d.worker_name,
+                    date: d.booking_date,
+                    time: (d.from_time || '') + ' - ' + (d.to_time || ''),
+                    price: '-',
+                    tip: '-',
+                    status: d.status
+                }],
+                products: [], packages: [], coupons: [],
+                notes: d.notes || ''
+            }, { focusSection: 'bookings' });
         } catch (e) {
-            elDetailBody.innerHTML = '<div class="text-danger">' + escapeHtml(cfg.labels.loadingError) + '</div>';
+            console.error('openAppointment', e);
+            alert(cfg.labels.loadingError);
         }
     }
 

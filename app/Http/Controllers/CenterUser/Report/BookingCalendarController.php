@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\CenterUser\Report;
 
+use App\Datatables\CenterUser\SalesDataTable;
 use App\Http\Controllers\Controller;
 use App\Models\BookingDetail;
 use App\Models\Branch;
+use App\Models\Sale;
 use App\Models\Worker;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -38,6 +40,7 @@ class BookingCalendarController extends Controller
             'eventsUrl' => route('center_user.reports.bookings-calendar.events'),
             'workersUrl' => route('center_user.reports.bookings-calendar.workers'),
             'detailUrlTemplate' => route('center_user.reports.bookings-calendar.detail', ['id' => '__ID__']),
+            'salePanelUrlTemplate' => route('center_user.reports.bookings-calendar.sale-panel', ['saleId' => '__ID__']),
             'pxPerMinute' => self::PX_PER_MINUTE,
         ]);
     }
@@ -182,6 +185,55 @@ class BookingCalendarController extends Controller
         }
 
         return response()->json(['data' => $payload]);
+    }
+
+    /**
+     * Same sale side-drawer payload as SalesDataTable show action.
+     */
+    public function salePanel(Request $request, $saleId, SalesDataTable $dataTable)
+    {
+        $this->authorizeCalendar();
+
+        $branchId = $this->resolveBranchId($request);
+        $includeCancelled = $request->boolean('include_cancelled');
+
+        $saleQuery = Sale::query();
+        if ($includeCancelled) {
+            $saleQuery->withTrashed();
+        }
+
+        $sale = $saleQuery
+            ->with([
+                'worker' => fn ($q) => $q->withTrashed(),
+                'client',
+                'branch.translation',
+                'saleItems',
+                'bookings' => function ($q) {
+                    $q->withTrashed()->with([
+                        'details.service.translation',
+                        'details.worker' => fn ($wq) => $wq->withTrashed(),
+                    ]);
+                },
+                'buyProducts.details.product.translation',
+                'buyProducts.sales_worker' => fn ($q) => $q->withTrashed(),
+                'buyProducts.worker' => fn ($q) => $q->withTrashed(),
+            ])
+            ->findOrFail($saleId);
+
+        if ($branchId !== null && (int) $sale->branch_id !== (int) $branchId) {
+            abort(403);
+        }
+
+        if ((int) get_user_role() !== 1) {
+            $locked = auth('center_user')->user()?->branch_id;
+            if ($locked && (int) $sale->branch_id !== (int) $locked) {
+                abort(403);
+            }
+        }
+
+        return response()->json([
+            'data' => $dataTable->buildPanelData($sale),
+        ]);
     }
 
     private function authorizeCalendar(): void

@@ -888,6 +888,37 @@ JS;
     }
 
     /**
+     * Decoded panel payload for the sale side drawer (calendar / API reuse).
+     */
+    public function buildPanelData($row): array
+    {
+        $json = base64_decode($this->salePanelB64($row), true);
+        $data = json_decode($json ?: '{}', true);
+
+        return is_array($data) ? $data : [];
+    }
+
+    /**
+     * CreatedAtTrait returns a string; support Carbon/string safely.
+     */
+    protected function formatPanelDateTime($value): string
+    {
+        if ($value === null || $value === '') {
+            return '-';
+        }
+
+        try {
+            if ($value instanceof \Carbon\CarbonInterface) {
+                return $value->format('Y-m-d H:i');
+            }
+
+            return \Carbon\Carbon::parse((string) $value)->format('Y-m-d H:i');
+        } catch (\Throwable $e) {
+            return (string) $value;
+        }
+    }
+
+    /**
      * Base64 JSON for the right-side drawer (safe inside DataTables Ajax HTML).
      */
     protected function salePanelB64($row): string
@@ -971,7 +1002,7 @@ JS;
             'worker' => $meta['worker'],
             'booking_by' => $meta['booking_by'] ?? '-',
             'booking_employees' => $meta['booking_employees'],
-            'created_at' => $row->created_at ? $row->created_at->format('Y-m-d H:i') : '-',
+            'created_at' => $this->formatPanelDateTime($row->created_at ?? ($row->getAttributes()['created_at'] ?? null)),
             'status_label' => $meta['status_label'],
             'status_tone' => $meta['status_tone'],
             'subtotal' => $meta['subtotal'],

@@ -530,6 +530,7 @@ Route::group(['middleware' => ['auth_center_user:center_user', 'trusted_device']
             Route::get('bookings-calendar/workers', 'resources')->name('bookings-calendar.workers');
             Route::get('bookings-calendar/events', 'events')->name('bookings-calendar.events');
             Route::get('bookings-calendar/detail/{id}', 'showDetail')->name('bookings-calendar.detail');
+            Route::get('bookings-calendar/sale-panel/{saleId}', 'salePanel')->name('bookings-calendar.sale-panel');
         });
     });
 
