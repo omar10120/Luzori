@@ -33,7 +33,7 @@
             position: absolute;
             inset-inline-start: 0;
             top: calc(100% + .35rem);
-            z-index: 30;
+            z-index: 50;
             width: min(320px, 90vw);
             background: #fff;
             border: 1px solid rgba(67, 89, 113, .16);
@@ -75,28 +75,31 @@
             object-fit: cover;
             flex-shrink: 0;
         }
+        
+        /* ── SINGLE PAGE SCROLL ── */
         .bc-shell {
             position: relative;
             border: 1px solid rgba(67, 89, 113, .12);
             border-radius: .5rem;
             background: #fff;
-            overflow: hidden;
-            min-height: 420px;
+            /* Removed fixed height and overflow so it expands and page scrolls */
         }
         .bc-scroll {
-            overflow: auto;
-            max-height: calc(100vh - 280px);
+            /* Just a wrapper now, no scrolling */
+            overflow: visible;
         }
         .bc-grid {
             display: grid;
-            grid-template-columns: 72px repeat(var(--bc-cols, 1), minmax(160px, 1fr));
-            min-width: max(100%, calc(72px + var(--bc-cols, 1) * 160px));
+            /* Reduced 160px to 110px so more columns fit on screen */
+            grid-template-columns: 72px repeat(var(--bc-cols, 1), minmax(110px, 1fr));
+            width: 100%;
+            align-items: stretch;
         }
         .bc-corner,
         .bc-worker-head {
             position: sticky;
-            top: 0;
-            z-index: 4;
+            top: 0; /* Stick to the top of the viewport */
+            z-index: 10;
             background: #f8f9fb;
             border-bottom: 1px solid rgba(67, 89, 113, .12);
             border-inline-end: 1px solid rgba(67, 89, 113, .08);
@@ -105,7 +108,7 @@
         }
         .bc-corner {
             inset-inline-start: 0;
-            z-index: 5;
+            z-index: 12;
         }
         .bc-worker-avatar {
             width: 40px;
@@ -141,7 +144,8 @@
             position: relative;
             grid-column: 1 / -1;
             display: grid;
-            grid-template-columns: 72px repeat(var(--bc-cols, 1), minmax(160px, 1fr));
+            /* Must match the .bc-grid columns exactly */
+            grid-template-columns: 72px repeat(var(--bc-cols, 1), minmax(110px, 1fr));
         }
         .bc-hours {
             position: absolute;
@@ -168,7 +172,10 @@
             color: #697a8d;
             padding-inline: .4rem;
             text-align: end;
+            /* Solid background and z-index so it's not cut off */
             background: #fff;
+            z-index: 5;
+            font-weight: 600;
         }
         .bc-col {
             position: relative;
@@ -240,7 +247,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            z-index: 10;
+            z-index: 20;
         }
         .bc-legend {
             display: flex;
@@ -267,34 +274,14 @@
         @media (max-width: 767.98px) {
             .bc-grid,
             .bc-body {
-                grid-template-columns: 56px repeat(var(--bc-cols, 1), minmax(140px, 1fr));
-                min-width: max(100%, calc(56px + var(--bc-cols, 1) * 140px));
+                grid-template-columns: 56px repeat(var(--bc-cols, 1), minmax(100px, 1fr));
             }
-            .bc-time-label,
-            .bc-corner { width: 56px; }
-            .bc-hour-line { inset-inline-start: 56px; }
-            .bc-scroll { max-height: calc(100vh - 320px); }
         }
     </style>
 @endsection
 
 @section('content')
     <div class="luzori-page lz-report-page">
-        <!-- @include('CenterUser.Components.breadcrumbs', [
-            'menu' => __('locale.reports'),
-            'menu_link' => null,
-            'title' => __('locale.bookings_calendar'),
-        ]) -->
-
-        <!-- <div class="lz-page-toolbar">
-            <div class="lz-page-title-wrap">
-                <div class="lz-page-icon">
-                    <i class="ti ti-calendar-event"></i>
-                </div>
-                <h1 class="lz-page-title">{{ __('locale.bookings_calendar') }}</h1>
-            </div>
-        </div> -->
-
         <div class="card lz-form-card">
             <div class="card-body">
                 <div class="bc-toolbar" id="bcToolbar">
@@ -427,8 +414,8 @@
     } catch (e) {}
 
     let allWorkers = Array.isArray(cfg.initialWorkers) ? cfg.initialWorkers.slice() : [];
-    let selectAllWorkers = true; // master "All team members"
-    let selectedWorkerIds = new Set(); // used only when selectAllWorkers === false
+    let selectAllWorkers = true;
+    let selectedWorkerIds = new Set();
     let loadSeq = 0;
     let suppressReload = false;
 
@@ -447,7 +434,6 @@
         if (elBranch && elBranch.value) params.set('branch_id', elBranch.value);
         if (elInclude && elInclude.checked) params.set('include_cancelled', '1');
         if (!selectAllWorkers) {
-            // Explicit selection (may be empty = show none)
             params.set('worker_ids', selectedWorkerIds.size ? Array.from(selectedWorkerIds).join(',') : '0');
         }
         return params;
@@ -505,8 +491,6 @@
         const workers = Array.isArray(data.workers) ? data.workers : [];
         const windowCfg = data.window || { open_minutes: 8 * 60, close_minutes: 22 * 60, total_minutes: 14 * 60 };
         const byWorker = data.events_by_worker || {};
-        const px = data.px_per_minute || cfg.pxPerMinute;
-        const height = Math.max(320, (windowCfg.total_minutes || 840) * px);
 
         suppressReload = true;
         renderWorkerFilter(workers);
@@ -523,6 +507,13 @@
         elEmpty.classList.add('d-none');
         elGrid.classList.remove('d-none');
         elGrid.style.setProperty('--bc-cols', String(workers.length));
+
+        // 👈 FIXED HEIGHT SCALING FOR PAGE SCROLL
+        // We use a fixed multiplier to make the calendar long enough to scroll naturally.
+        const px = (data.px_per_minute || cfg.pxPerMinute) * 2.0; 
+        const totalMins = windowCfg.total_minutes || 840;
+        const height = totalMins * px;
+        
         elGrid.style.setProperty('--bc-height', height + 'px');
 
         let html = '<div class="bc-corner"></div>';
@@ -555,7 +546,7 @@
             html += '<div class="bc-col" style="height:' + height + 'px;grid-column:' + (idx + 2) + '">';
             events.forEach(function (ev) {
                 const top = (ev.from_minutes - windowCfg.open_minutes) * px;
-                const h = Math.max(22, (ev.to_minutes - ev.from_minutes) * px - 2);
+                const h = Math.max(24, (ev.to_minutes - ev.from_minutes) * px - 2);
                 const lane = ev.lane || 0;
                 const laneCount = Math.max(1, ev.lane_count || 1);
                 const widthPct = 100 / laneCount;
@@ -623,7 +614,6 @@
             render(data);
         } catch (e) {
             if (seq !== loadSeq) return;
-            // Fall back to initial workers so columns still appear.
             if (allWorkers.length) {
                 render({
                     workers: allWorkers,
@@ -666,7 +656,7 @@
             selectedWorkerIds = new Set();
         } else {
             selectAllWorkers = false;
-            selectedWorkerIds = new Set(); // none selected
+            selectedWorkerIds = new Set();
         }
         renderWorkerFilter(allWorkers);
         reload();
@@ -707,7 +697,6 @@
     });
     elInclude.addEventListener('change', reload);
 
-    // Paint workers immediately, then fetch events.
     if (allWorkers.length) {
         render({
             workers: allWorkers,
