@@ -280,20 +280,20 @@
 
 @section('content')
     <div class="luzori-page lz-report-page">
-        @include('CenterUser.Components.breadcrumbs', [
+        <!-- @include('CenterUser.Components.breadcrumbs', [
             'menu' => __('locale.reports'),
             'menu_link' => null,
             'title' => __('locale.bookings_calendar'),
-        ])
+        ]) -->
 
-        <div class="lz-page-toolbar">
+        <!-- <div class="lz-page-toolbar">
             <div class="lz-page-title-wrap">
                 <div class="lz-page-icon">
                     <i class="ti ti-calendar-event"></i>
                 </div>
                 <h1 class="lz-page-title">{{ __('locale.bookings_calendar') }}</h1>
             </div>
-        </div>
+        </div> -->
 
         <div class="card lz-form-card">
             <div class="card-body">
