@@ -147,11 +147,11 @@ class BookingAvailabilityService
     ): void {
         Worker::query()->whereKey($workerId)->lockForUpdate()->first();
 
-        if ($this->hasOverlap($workerId, $date, $fromTime, $toTime, $branchId, $excludeBookingDetailId)) {
-            throw new \RuntimeException(
-                __('field.booking_slot_conflict') ?? 'Selected time conflicts with an existing appointment for this worker.'
-            );
-        }
+        // if ($this->hasOverlap($workerId, $date, $fromTime, $toTime, $branchId, $excludeBookingDetailId)) {
+        //     throw new \RuntimeException(
+        //         __('field.booking_slot_conflict') ?? 'Selected time conflicts with an existing appointment for this worker.'
+        //     );
+        // }
     }
 
     /**
@@ -189,19 +189,19 @@ class BookingAvailabilityService
 
         foreach ($intervals->groupBy('worker_id') as $workerId => $group) {
             Worker::query()->whereKey((int) $workerId)->lockForUpdate()->first();
-            foreach ($group as $interval) {
-                if ($this->hasOverlap(
-                    (int) $workerId,
-                    $interval['date'],
-                    $interval['from_time'],
-                    $interval['to_time'],
-                    $branchId
-                )) {
-                    throw new \RuntimeException(
-                        __('field.booking_slot_conflict') ?? 'Selected time conflicts with an existing appointment for this worker.'
-                    );
-                }
-            }
+            // foreach ($group as $interval) {
+            //     if ($this->hasOverlap(
+            //         (int) $workerId,
+            //         $interval['date'],
+            //         $interval['from_time'],
+            //         $interval['to_time'],
+            //         $branchId
+            //     )) {
+            //         throw new \RuntimeException(
+            //             __('field.booking_slot_conflict') ?? 'Selected time conflicts with an existing appointment for this worker.'
+            //         );
+            //     }
+            // }
         }
     }
 

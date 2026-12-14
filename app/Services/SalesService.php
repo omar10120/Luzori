@@ -587,7 +587,7 @@ class SalesService
      * Create Booking from cart item (one booking with one or more services)
      */
     
-    private function createBookingFromCartItem($item, $saleId, $branchId, $paymentType = null, $bookingTotal = 0, $is_free, &$tip, $tipWorkerId = null, $clientId = null, $createdBy = null)
+    private function createBookingFromCartItem($item, $saleId, $branchId, $paymentType, $bookingTotal, $is_free, &$tip, $tipWorkerId = null, $clientId = null, $createdBy = null)
     {
         $services = $item['services'] ?? null;
         if (!empty($services) && is_array($services)) {

@@ -596,19 +596,25 @@ class SalesController extends Controller
     
         $request->validate([
             'tips' => 'nullable|array',
-            'tips.*.worker_id' => 'required|exists:workers,id',
-            'tips.*.tip' => 'required|numeric|min:0.01|max:200',
+            'tips.*.worker_id' => 'required_with:tips.*.tip|nullable|exists:workers,id',
+            'tips.*.tip' => 'nullable|numeric|min:0.01|max:200',
             'tax' => 'nullable|numeric|min:0',
         ]);
-    
+
         $cart = session('sales_cart', ['items' => []]);
         if (empty($cart['items'])) {
             return MyHelper::responseJSON('Cart is empty', Response::HTTP_BAD_REQUEST);
         }
-    
-        // Normalize tips array
+
+        // Normalize tips — empty / cleared tips are allowed (tip total = 0)
         $tips = collect($request->input('tips', []))
-            ->filter(fn ($t) => !empty($t['worker_id']) && !empty($t['tip']))
+            ->filter(function ($t) {
+                if (!is_array($t)) {
+                    return false;
+                }
+                $amount = isset($t['tip']) ? (float) $t['tip'] : 0;
+                return !empty($t['worker_id']) && $amount >= 0.01;
+            })
             ->map(fn ($t) => [
                 'worker_id' => (int) $t['worker_id'],
                 'tip' => round((float) $t['tip'], 2),

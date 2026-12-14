@@ -368,27 +368,35 @@ html, body, table, th, td, tr, button, input, select, textarea, label, div, span
                 rows.find('.remove-tip-row-btn').toggle(rows.length > 1);
             }
 
-            // Process Payment
+            function showPaymentError(msg) {
+                if (typeof toastr !== 'undefined') {
+                    toastr.error(msg);
+                } else {
+                    alert(msg);
+                }
+            }
+
+            // Process Payment — tips are optional; empty / cleared tip rows = tip 0
             $('#processPaymentBtn').on('click', function() {
                 const tips = [];
                 let hasError = false;
 
                 $('#tips-repeater .tip-row').each(function() {
                     const workerId = $(this).find('.tip-worker-select').val();
-                    const amount = parseFloat($(this).find('.tip-amount-input').val()) || 0;
+                    const rawAmount = $(this).find('.tip-amount-input').val();
+                    const amount = parseFloat(rawAmount);
+                    const hasAmount = rawAmount !== '' && rawAmount !== null && !isNaN(amount) && amount > 0;
 
-                    // Skip entirely empty rows
-                    if (!workerId && amount <= 0) return;
-
-                    if (!workerId) {
-                        hasError = true;
-                        $(this).find('.tip-worker-select').next('.select2-container').find('.select2-selection').css('border-color', '#dc3545');
+                    // Cleared / zero tip row → skip (allows "delete all tips")
+                    if (!hasAmount) {
+                        $(this).find('.tip-amount-input').removeClass('is-invalid');
                         return;
                     }
 
-                    if (amount <= 0) {
+                    // Amount entered but no worker
+                    if (!workerId) {
                         hasError = true;
-                        $(this).find('.tip-amount-input').addClass('is-invalid');
+                        $(this).find('.tip-worker-select').next('.select2-container').find('.select2-selection').css('border-color', '#dc3545');
                         return;
                     }
 
@@ -403,9 +411,7 @@ html, body, table, th, td, tr, button, input, select, textarea, label, div, span
                 // Duplicate worker check
                 const workerIds = tips.map(t => t.worker_id);
                 if (new Set(workerIds).size !== workerIds.length) {
-                    if (typeof toastr !== 'undefined') {
-                        toastr.error('{{ __("field.duplicate_worker_tip") ?? "You cannot add two tips for the same worker." }}');
-                    }
+                    showPaymentError('{{ __("field.duplicate_worker_tip") ?? "You cannot add two tips for the same worker." }}');
                     return;
                 }
 
@@ -420,12 +426,12 @@ html, body, table, th, td, tr, button, input, select, textarea, label, div, span
                     type: 'POST',
                     data: {
                         _token: '{{ csrf_token() }}',
-                        tips: tips // Send the array of tips
+                        tips: tips
                     },
                     success: function(response) {
                         if (response.message === 'redirect_to_home') {
                             const result = response.data || {};
-                            const redirectUrl = result.redirect_url || response.data;
+                            const redirectUrl = result.redirect_url || '{{ route("center_user.sales.index") }}';
                             if (result.print_url) {
                                 const printWin = window.open(result.print_url, '_blank');
                                 if (!printWin) {
@@ -442,17 +448,16 @@ html, body, table, th, td, tr, button, input, select, textarea, label, div, span
                             } else {
                                 window.location.href = redirectUrl;
                             }
-                        } else {
-                            if (typeof toastr !== 'undefined') {
-                                toastr.error(response.message || '{{ __('admin.an_error_occurred') }}');
-                            }
-                            $btn.prop('disabled', false).html(originalHtml);
+                            return;
                         }
+                        showPaymentError(response.message || '{{ __('admin.an_error_occurred') }}');
+                        $btn.prop('disabled', false).html(originalHtml);
                     },
                     error: function(xhr) {
-                        if (typeof toastr !== 'undefined') {
-                            toastr.error(xhr.responseJSON?.message || '{{ __('admin.an_error_occurred') }}');
-                        }
+                        const msg = xhr.responseJSON?.message
+                            || (xhr.responseJSON?.errors ? Object.values(xhr.responseJSON.errors).flat().join(' ') : null)
+                            || '{{ __('admin.an_error_occurred') }}';
+                        showPaymentError(msg);
                         $btn.prop('disabled', false).html(originalHtml);
                     }
                 });
