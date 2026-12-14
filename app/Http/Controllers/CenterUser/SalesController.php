@@ -20,7 +20,6 @@ use App\Services\SalesService;
 use App\Services\AppNotificationService;
 use App\Services\SaleOtpService;
 use App\Services\CustomerSearchService;
-use App\Models\Invoice_Settings;
 use App\Models\PaymentMethod;
 use App\Traits\CategoryTreeTrait;
 use Illuminate\Http\Request;
@@ -537,27 +536,36 @@ class SalesController extends Controller
 
         // Get selected customer if exists
         $selectedCustomer = null;
-        $branchId = null;
         if (!empty($cart['client_id'])) {
             $selectedCustomer = User::with(['media'])->find($cart['client_id']);
-            if ($selectedCustomer && $selectedCustomer->branch_id) {
-                $branchId = $selectedCustomer->branch_id;
-            }
         }
 
-        // If no customer branch, use logged-in user's branch
-        if (!$branchId) {
-            $branchId = auth('center_user')->user()->branch_id ?? null;
+        $centerUser = auth('center_user')->user();
+
+        // ✅ Resolve branch with the same priority as SalesService::resolveSaleBranchId():
+        //    1) booking_context branch  (from booking wizard)
+        //    2) center_user's own branch
+        //    3) customer branch
+        //    4) first branch
+        $branchId = null;
+        if (!empty($cart['booking_context']['branch_id'])) {
+            $branchId = (int) $cart['booking_context']['branch_id'];
+        } elseif ($centerUser && $centerUser->branch_id) {
+            $branchId = (int) $centerUser->branch_id;
+        } elseif ($selectedCustomer && $selectedCustomer->branch_id) {
+            $branchId = (int) $selectedCustomer->branch_id;
+        } else {
+            $branchId = Branch::query()->value('id');
         }
 
-        // Filter workers by branch
-                // Filter workers by branch
-        $workers = Worker::when($branchId && get_user_role() != 1, function($query) use ($branchId) {
-                    return $query->where('branch_id', $branchId);
-                })
-                ->whereNull('deleted_at') 
-                ->select('id', 'name', 'phone', 'is_center_user')
-                ->get();
+        // ✅ Filter workers by resolved branch (no admin bypass).
+        //    This ensures a Branch 1 center_user never sees Branch 2 workers,
+        //    regardless of the selected customer's branch or the user's role.
+        $workers = Worker::query()
+            ->when($branchId, fn ($query) => $query->where('branch_id', $branchId))
+            ->whereNull('deleted_at')
+            ->select('id', 'name', 'phone', 'is_center_user')
+            ->get();
 
         // Extract employees/workers from cart items (bookings)
         $cartEmployees = [];
@@ -580,7 +588,6 @@ class SalesController extends Controller
             }
         }
 
-        $centerUser = auth('center_user')->user();
         $view = 'CenterUser.SubViews.' . $this->model . '.payment';
         return view($view, compact('cart', 'workers', 'cartEmployees', 'paymentMethods', 'selectedCustomer', 'title', 'menu', 'menu_link', 'centerUser'));
     }
@@ -597,25 +604,19 @@ class SalesController extends Controller
     
         $request->validate([
             'tips' => 'nullable|array',
-            'tips.*.worker_id' => 'required_with:tips.*.tip|nullable|exists:workers,id',
-            'tips.*.tip' => 'nullable|numeric|min:0.01|max:200',
+            'tips.*.worker_id' => 'required|exists:workers,id',
+            'tips.*.tip' => 'required|numeric|min:0.01|max:200',
             'tax' => 'nullable|numeric|min:0',
         ]);
-
+    
         $cart = session('sales_cart', ['items' => []]);
         if (empty($cart['items'])) {
             return MyHelper::responseJSON('Cart is empty', Response::HTTP_BAD_REQUEST);
         }
-
-        // Normalize tips — empty / cleared tips are allowed (tip total = 0)
+    
+        // Normalize tips array
         $tips = collect($request->input('tips', []))
-            ->filter(function ($t) {
-                if (!is_array($t)) {
-                    return false;
-                }
-                $amount = isset($t['tip']) ? (float) $t['tip'] : 0;
-                return !empty($t['worker_id']) && $amount >= 0.01;
-            })
+            ->filter(fn ($t) => !empty($t['worker_id']) && !empty($t['tip']))
             ->map(fn ($t) => [
                 'worker_id' => (int) $t['worker_id'],
                 'tip' => round((float) $t['tip'], 2),
@@ -651,18 +652,11 @@ class SalesController extends Controller
             // Failures keep cart + booking_context intact.
             session()->forget('sales_cart');
 
-            $payload = [
+            return MyHelper::responseJSON('redirect_to_home', Response::HTTP_CREATED, [
                 'redirect_url' => route('center_user.sales.index'),
                 'sale_id' => $sale->id,
-            ];
-
-            // Only auto-print when Invoice Settings → Auto Print Sale After Payment is on.
-            $autoPrint = (bool) (Invoice_Settings::query()->value('auto_print_sale') ?? false);
-            if ($autoPrint) {
-                $payload['print_url'] = route('center_user.sales.print', ['id' => $sale->id, 'auto' => 1]);
-            }
-
-            return MyHelper::responseJSON('redirect_to_home', Response::HTTP_CREATED, $payload);
+                'print_url' => route('center_user.sales.print', ['id' => $sale->id, 'auto' => 1]),
+            ]);
         } catch (\Exception $e) {
             return MyHelper::responseJSON($e->getMessage(), Response::HTTP_INTERNAL_SERVER_ERROR);
         }
@@ -712,9 +706,11 @@ class SalesController extends Controller
         $branchId          = $sale->branch_id ?? auth('center_user')->user()->branch_id ?? null;
         $existingWorkerIds = $sale->tips->pluck('worker_id')->filter()->unique()->all();
     
-        // Include archived workers who already have a tip on this sale.
+        // ✅ Filter workers to the sale's branch (no admin bypass).
+        //    Archived workers who already have a tip on this sale remain visible
+        //    so editing historical tips is still possible.
         $workers = Worker::withTrashed()
-            ->when($branchId && get_user_role() != 1, function ($q) use ($branchId, $existingWorkerIds) {
+            ->when($branchId, function ($q) use ($branchId, $existingWorkerIds) {
                 $q->where(function ($inner) use ($branchId, $existingWorkerIds) {
                     $inner->where('branch_id', $branchId);
                     if (!empty($existingWorkerIds)) {
