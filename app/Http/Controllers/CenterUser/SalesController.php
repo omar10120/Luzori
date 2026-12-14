@@ -15,6 +15,7 @@ use App\Models\Setting;
 use App\Models\Sale;
 use App\Models\User;
 use App\Models\Worker;
+use App\Models\Invoice_Settings;
 use App\Services\InvoiceSettingsService;
 use App\Services\SalesService;
 use App\Services\AppNotificationService;
@@ -25,6 +26,7 @@ use App\Traits\CategoryTreeTrait;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
+
 use niklasravnsborg\LaravelPdf\Facades\Pdf;
 use Illuminate\Support\Facades\Log;
 use Carbon\Carbon;
@@ -648,15 +650,20 @@ class SalesController extends Controller
 
             $sale = $this->salesService->processSale($cart, $overrides);
 
-            // Success only: clear entire sales_cart including booking_context.
-            // Failures keep cart + booking_context intact.
             session()->forget('sales_cart');
 
-            return MyHelper::responseJSON('redirect_to_home', Response::HTTP_CREATED, [
+            $payload = [
                 'redirect_url' => route('center_user.sales.index'),
-                'sale_id' => $sale->id,
-                'print_url' => route('center_user.sales.print', ['id' => $sale->id, 'auto' => 1]),
-            ]);
+                'sale_id'      => $sale->id,
+            ];
+
+            // Only auto-print when Invoice Settings → Auto Print Sale After Payment is ON.
+            $autoPrint = (bool) (Invoice_Settings::query()->value('auto_print_sale') ?? false);
+            if ($autoPrint) {
+                $payload['print_url'] = route('center_user.sales.print', ['id' => $sale->id, 'auto' => 1]);
+            }
+
+            return MyHelper::responseJSON('redirect_to_home', Response::HTTP_CREATED, $payload);
         } catch (\Exception $e) {
             return MyHelper::responseJSON($e->getMessage(), Response::HTTP_INTERNAL_SERVER_ERROR);
         }
