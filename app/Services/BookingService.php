@@ -33,8 +33,29 @@ class BookingService
     public function add($request)
     {
         DB::beginTransaction();
+        try {
         $request['booking_date'] = date('Y-m-d');
         $request['branch_id'] = Branch::first()->id ?? null;
+
+        // Same concurrency protection as SalesService (Worker row lock + overlap).
+        $intervals = [];
+        foreach (($request['service'] ?? []) as $key => $service) {
+            if (empty($service['worker_id']) || empty($service['from_time']) || empty($service['to_time'])) {
+                continue;
+            }
+            $intervals[] = [
+                'type' => 'service',
+                'worker_id' => $service['worker_id'],
+                'date' => $service['date'] ?? $request['booking_date'],
+                'from_time' => $service['from_time'],
+                'to_time' => $service['to_time'],
+            ];
+        }
+        if (!empty($intervals)) {
+            app(BookingAvailabilityService::class)
+                ->assertCartIntervalsAvailable($intervals, $request['branch_id'] ? (int) $request['branch_id'] : null);
+        }
+
         $booking = Booking::create($request);
         foreach ($request['service'] as $key => $service) {
             $serviceInfo = Service::find($key);
@@ -112,5 +133,9 @@ class BookingService
         }
         DB::commit();
         return $booking;
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            throw $e;
+        }
     }
 }

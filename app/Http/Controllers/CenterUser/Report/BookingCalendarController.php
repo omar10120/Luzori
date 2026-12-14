@@ -8,9 +8,11 @@ use App\Models\BookingDetail;
 use App\Models\Branch;
 use App\Models\Sale;
 use App\Models\Worker;
+use App\Services\BookingAvailabilityService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Symfony\Component\HttpFoundation\Response;
 
 class BookingCalendarController extends Controller
 {
@@ -29,7 +31,9 @@ class BookingCalendarController extends Controller
         $isMain = (int) get_user_role() === 1;
         $lockedBranchId = $isMain ? null : (auth('center_user')->user()?->branch_id);
         $workers = $this->buildWorkerColumns($branchId, collect(), []);
-        $canUpdateBookings = (bool) auth('center_user')->user()?->can('UPDATE_BOOKINGS', 'center_api');
+        $user = auth('center_user')->user();
+        $canUpdateBookings = (bool) $user?->can('UPDATE_BOOKINGS', 'center_api');
+        $canCreateSales = (bool) $user?->can('CREATE_SALES', 'center_api');
 
         return view('CenterUser.SubViews.Report.bookings_calendar', [
             'branches' => $branches,
@@ -39,14 +43,197 @@ class BookingCalendarController extends Controller
             'lockedBranchId' => $lockedBranchId,
             'initialWorkers' => $workers->values()->all(),
             'canUpdateBookings' => $canUpdateBookings,
+            'canCreateSales' => $canCreateSales,
             'confirmUrl' => route('center_user.bookings.confirm'),
             'rejectUrl' => route('center_user.bookings.reject'),
             'eventsUrl' => route('center_user.reports.bookings-calendar.events'),
             'workersUrl' => route('center_user.reports.bookings-calendar.workers'),
             'detailUrlTemplate' => route('center_user.reports.bookings-calendar.detail', ['id' => '__ID__']),
             'salePanelUrlTemplate' => route('center_user.reports.bookings-calendar.sale-panel', ['saleId' => '__ID__']),
+            'checkSlotUrl' => route('center_user.reports.bookings-calendar.check-slot'),
+            'startSaleUrl' => route('center_user.reports.bookings-calendar.start-sale'),
+            'salesCartUrl' => route('center_user.sales.cart'),
             'pxPerMinute' => self::PX_PER_MINUTE,
         ]);
+    }
+
+    /**
+     * Soft availability check for a provisional 15-minute start slot (or full interval if to_time given).
+     */
+    public function checkSlot(Request $request, BookingAvailabilityService $availability)
+    {
+        $this->authorizeCalendar();
+        $this->authorizeCreateSales();
+
+        $payload = $this->validateSlotRequest($request, $availability, false);
+        if ($payload instanceof \Illuminate\Http\JsonResponse) {
+            return $payload;
+        }
+
+        $toTime = $payload['to_time'] ?? $availability->addMinutes($payload['from_time'], 15);
+        $available = !$availability->hasOverlap(
+            $payload['worker_id'],
+            $payload['date'],
+            $payload['from_time'],
+            $toTime,
+            $payload['branch_id']
+        );
+
+        return response()->json([
+            'available' => $available,
+            'from_time' => $payload['from_time'],
+            'to_time' => $toTime,
+            'message' => $available
+                ? null
+                : (__('field.booking_slot_conflict') ?: 'Selected time conflicts with an existing appointment for this worker.'),
+        ]);
+    }
+
+    /**
+     * Stash booking_context in sales_cart and redirect into the existing sales cart wizard.
+     * Does not create Booking or Sale records.
+     */
+    public function startSale(Request $request, BookingAvailabilityService $availability)
+    {
+        $this->authorizeCalendar();
+        $this->authorizeCreateSales();
+
+        $payload = $this->validateSlotRequest($request, $availability, true);
+        if ($payload instanceof \Illuminate\Http\JsonResponse) {
+            return $payload;
+        }
+
+        $provisionalTo = $availability->addMinutes($payload['from_time'], 15);
+        if ($availability->hasOverlap(
+            $payload['worker_id'],
+            $payload['date'],
+            $payload['from_time'],
+            $provisionalTo,
+            $payload['branch_id']
+        )) {
+            return response()->json([
+                'message' => __('field.booking_slot_conflict') ?: 'Selected time conflicts with an existing appointment for this worker.',
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $worker = Worker::query()->find($payload['worker_id']);
+        $branch = $payload['branch_id']
+            ? Branch::query()->with('translation')->find($payload['branch_id'])
+            : null;
+
+        $cart = [
+            'items' => [],
+            'client_id' => null,
+            'worker_id' => $payload['worker_id'],
+            'tip' => 0,
+            'tax' => 0,
+            'payment_type' => null,
+            'booking_context' => [
+                'branch_id' => $payload['branch_id'],
+                'branch_name' => $branch?->name,
+                'worker_id' => $payload['worker_id'],
+                'worker_name' => $worker?->name,
+                'date' => $payload['date'],
+                'from_time' => $payload['from_time'],
+                'source' => 'booking_calendar',
+            ],
+        ];
+
+        session(['sales_cart' => $cart]);
+
+        $redirectUrl = route('center_user.sales.cart');
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'redirect_url' => $redirectUrl,
+                'booking_context' => $cart['booking_context'],
+            ]);
+        }
+
+        return redirect()->to($redirectUrl);
+    }
+
+    private function authorizeCreateSales(): void
+    {
+        if (!auth('center_user')->user()?->can('CREATE_SALES', 'center_api')) {
+            abort(403);
+        }
+    }
+
+    /**
+     * @return array| \Illuminate\Http\JsonResponse
+     */
+    private function validateSlotRequest(Request $request, BookingAvailabilityService $availability, bool $requireBranch)
+    {
+        $validated = $request->validate([
+            'branch_id' => ($requireBranch ? 'required' : 'nullable') . '|integer|exists:branches,id',
+            'worker_id' => 'required|integer|exists:workers,id',
+            'date' => 'required|date_format:Y-m-d',
+            'from_time' => 'required|string',
+            'to_time' => 'nullable|string',
+        ]);
+
+        $fromTime = $availability->normalizeTime($validated['from_time']);
+        if ($fromTime === null) {
+            return response()->json(['message' => 'Invalid from_time'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $fromMinutes = $availability->timeToMinutes($fromTime);
+        if ($fromMinutes === null || ($fromMinutes % 15) !== 0) {
+            return response()->json([
+                'message' => __('field.booking_slot_must_be_15') ?: 'Start time must align to a 15-minute slot.',
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $toTime = null;
+        if (!empty($validated['to_time'])) {
+            $toTime = $availability->normalizeTime($validated['to_time']);
+            if ($toTime === null) {
+                return response()->json(['message' => 'Invalid to_time'], Response::HTTP_UNPROCESSABLE_ENTITY);
+            }
+            $toMinutes = $availability->timeToMinutes($toTime);
+            if ($toMinutes === null || $toMinutes <= $fromMinutes) {
+                return response()->json([
+                    'message' => __('field.booking_end_after_start') ?: 'End time must be after start time.',
+                ], Response::HTTP_UNPROCESSABLE_ENTITY);
+            }
+        }
+
+        $branchId = $this->resolveBranchId($request);
+        if ($requireBranch && !$branchId) {
+            return response()->json([
+                'message' => __('field.select_branch') ?: 'Please select a branch.',
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        // Non-main users are locked to their branch; main users may pass branch_id.
+        if ((int) get_user_role() !== 1) {
+            $locked = auth('center_user')->user()?->branch_id;
+            if ($locked) {
+                $branchId = (int) $locked;
+            }
+        } elseif (!empty($validated['branch_id'])) {
+            $branchId = (int) $validated['branch_id'];
+        }
+
+        $worker = Worker::query()->whereKey((int) $validated['worker_id'])->first();
+        if (!$worker || $worker->trashed()) {
+            return response()->json(['message' => 'Worker not found'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        if ($branchId && (int) $worker->branch_id !== (int) $branchId) {
+            return response()->json([
+                'message' => __('field.worker_branch_mismatch') ?: 'Worker does not belong to the selected branch.',
+            ], Response::HTTP_FORBIDDEN);
+        }
+
+        return [
+            'branch_id' => $branchId ? (int) $branchId : null,
+            'worker_id' => (int) $validated['worker_id'],
+            'date' => Carbon::parse($validated['date'])->toDateString(),
+            'from_time' => $fromTime,
+            'to_time' => $toTime,
+        ];
     }
 
     public function resources(Request $request)

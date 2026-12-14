@@ -100,11 +100,13 @@ class SalesController extends Controller
                 $cart['client_id'] = $request->filled('client_id') ? $request->input('client_id') : null;
             }
 
+            // booking_context is session-owned; never wipe it on AJAX cart saves.
             session(['sales_cart' => $cart]);
 
             return MyHelper::responseJSON('Cart saved', Response::HTTP_OK, [
                 'client_id' => $cart['client_id'],
                 'items_count' => count($cart['items'] ?? []),
+                'has_booking_context' => !empty($cart['booking_context']),
             ]);
         }
 
@@ -161,6 +163,7 @@ class SalesController extends Controller
                     'price' => (float) ($service->price ?? 0),
                     'category_id' => $service->category_id,
                     'has_commission' => (bool) $service->has_commission,
+                    'max_time' => is_numeric($service->max_time) ? (int) $service->max_time : null,
                 ],
             ];
         });
@@ -630,10 +633,17 @@ class SalesController extends Controller
         $cart['tax'] = $request->tax ?? 0;
     
         try {
-            $sale = $this->salesService->processSale($cart);
-    
+            $overrides = [];
+            if (!empty($cart['booking_context']['branch_id'])) {
+                $overrides['branch_id'] = (int) $cart['booking_context']['branch_id'];
+            }
+
+            $sale = $this->salesService->processSale($cart, $overrides);
+
+            // Success only: clear entire sales_cart including booking_context.
+            // Failures keep cart + booking_context intact.
             session()->forget('sales_cart');
-    
+
             return MyHelper::responseJSON('redirect_to_home', Response::HTTP_CREATED, [
                 'redirect_url' => route('center_user.sales.index'),
                 'sale_id' => $sale->id,

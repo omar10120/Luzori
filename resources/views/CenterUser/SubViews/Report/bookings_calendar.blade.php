@@ -280,6 +280,83 @@
         .bc-legend .lg-pending::before { background: #fff3e0; border-color: #ffab00; }
         .bc-legend .lg-cancelled::before { background: #f1f1f2; border-color: #a1acb8; }
 
+        /* 15-minute hover / selection (lavender) */
+        .bc-col.is-slottable {
+            cursor: crosshair;
+        }
+        .bc-slot-preview,
+        .bc-slot-selected {
+            position: absolute;
+            inset-inline: 4px;
+            height: calc(15 * var(--bc-px, 3.2px));
+            border-radius: .35rem;
+            pointer-events: none;
+            z-index: 4;
+            display: flex;
+            align-items: flex-start;
+            padding: 2px 6px;
+            font-size: .72rem;
+            font-weight: 600;
+            line-height: 1.2;
+            box-sizing: border-box;
+        }
+        .bc-slot-preview {
+            background: #efe9ff;
+            border: 1px solid #c5b6f0;
+            color: #7c6bb8;
+        }
+        .bc-slot-selected {
+            background: #e4dbff;
+            border: 1.5px solid #a78bfa;
+            color: #6d5bb8;
+            z-index: 5;
+        }
+        .bc-slot-preview.is-blocked,
+        .bc-slot-selected.is-blocked {
+            background: #fce8e8;
+            border-color: #f5a4a4;
+            color: #c45c5c;
+        }
+        .bc-slot-hint {
+            font-size: .75rem;
+            color: #8592a3;
+            margin-top: .5rem;
+        }
+        .bc-slot-modal .modal-content {
+            border: 1px solid rgba(167, 139, 250, .35);
+            border-radius: .65rem;
+        }
+        .bc-slot-modal .modal-header {
+            background: #f7f4ff;
+            border-bottom-color: rgba(167, 139, 250, .25);
+        }
+        .bc-slot-modal .bc-slot-meta-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .75rem 1.25rem;
+            font-size: .9rem;
+            color: #566a7f;
+        }
+        .bc-slot-modal .bc-slot-meta-row strong {
+            color: #5f4bb6;
+            display: block;
+            font-size: .72rem;
+            text-transform: uppercase;
+            letter-spacing: .02em;
+            margin-bottom: .15rem;
+        }
+        .bc-slot-modal .bc-slot-time-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: .35rem .75rem;
+            border-radius: .4rem;
+            background: #efe9ff;
+            border: 1px solid #c5b6f0;
+            color: #6d5bb8;
+            font-weight: 700;
+            font-size: 1.05rem;
+        }
+
         @media (max-width: 767.98px) {
             .bc-grid,
             .bc-body {
@@ -369,9 +446,36 @@
                     <span class="lg-pending">{{ __('field.booking_status_pending') }}</span>
                     <span class="lg-cancelled">{{ __('field.booking_status_cancelled') }}</span>
                 </div>
+
+                @if (!empty($canCreateSales))
+                    <p class="bc-slot-hint mb-0" id="bcSlotHint">{{ __('field.select_slot_hint') }}</p>
+                @endif
             </div>
         </div>
     </div>
+
+    @if (!empty($canCreateSales))
+        <div class="modal fade bc-slot-modal" id="bcSlotModal" tabindex="-1" aria-labelledby="bcSlotModalTitle" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="bcSlotModalTitle">{{ __('field.appointment_details') }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('field.cancel_selection') }}"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="bc-slot-meta-row mb-3" id="bcSlotBarMeta"></div>
+                        <div class="text-center">
+                            <span class="bc-slot-time-pill" id="bcSlotTimePill"></span>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-label-secondary" id="bcSlotCancel" data-bs-dismiss="modal">{{ __('field.cancel_selection') }}</button>
+                        <button type="button" class="btn btn-primary" id="bcSlotContinue">{{ __('field.continue_to_sale') }}</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
 
     @include('CenterUser.Components.sale-details-drawer')
 @endsection
@@ -384,9 +488,14 @@
         workersUrl: @json($workersUrl),
         detailUrlTemplate: @json($detailUrlTemplate),
         salePanelUrlTemplate: @json($salePanelUrlTemplate),
+        checkSlotUrl: @json($checkSlotUrl ?? ''),
+        startSaleUrl: @json($startSaleUrl ?? ''),
+        salesCartUrl: @json($salesCartUrl ?? ''),
+        csrfToken: @json(csrf_token()),
         pxPerMinute: {{ (float) $pxPerMinute }},
         initialWorkers: @json($initialWorkers ?? []),
         canUpdateBookings: @json((bool) ($canUpdateBookings ?? false)),
+        canCreateSales: @json((bool) ($canCreateSales ?? false)),
         confirmUrl: @json($confirmUrl ?? ''),
         rejectUrl: @json($rejectUrl ?? ''),
         labels: {
@@ -397,6 +506,13 @@
             loadingError: @json(__('field.no_data_found')),
             confirm: @json(__('general.confirm')),
             reject: @json(__('general.reject')),
+            slotUnavailable: @json(__('field.slot_unavailable')),
+            continueToSale: @json(__('field.continue_to_sale')),
+            branch: @json(__('field.branch')),
+            worker: @json(__('field.worker')),
+            date: @json(__('field.date')),
+            startTime: @json(__('field.calendar_start_time')),
+            selectBranch: @json(__('field.select_branch') ?: 'Please select a branch'),
         }
     };
 
@@ -418,6 +534,21 @@
     let selectedWorkerIds = new Set();
     let loadSeq = 0;
     let suppressReload = false;
+    let lastWindow = { open_minutes: 8 * 60, close_minutes: 22 * 60, total_minutes: 14 * 60 };
+    let lastPx = (cfg.pxPerMinute || 1.6) * 2.0;
+    let lastEventsByWorker = {};
+    let slotSelection = null;
+    let hoverEl = null;
+
+    const elSlotModal = document.getElementById('bcSlotModal');
+    const elSlotBarMeta = document.getElementById('bcSlotBarMeta');
+    const elSlotTimePill = document.getElementById('bcSlotTimePill');
+    const elSlotContinue = document.getElementById('bcSlotContinue');
+    const elSlotCancel = document.getElementById('bcSlotCancel');
+    let slotModalInstance = null;
+    if (elSlotModal && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+        slotModalInstance = bootstrap.Modal.getOrCreateInstance(elSlotModal, { backdrop: true, keyboard: true });
+    }
 
     function pad(n) { return String(n).padStart(2, '0'); }
 
@@ -487,10 +618,210 @@
         return pad(Math.floor(mins / 60)) + ':' + pad(mins % 60);
     }
 
+    function clearHover() {
+        if (hoverEl && hoverEl.parentNode) hoverEl.parentNode.removeChild(hoverEl);
+        hoverEl = null;
+    }
+
+    function clearSelectionUi() {
+        elGrid.querySelectorAll('.bc-slot-selected').forEach(function (n) { n.remove(); });
+    }
+
+    function hideSlotModal() {
+        if (slotModalInstance) {
+            slotModalInstance.hide();
+        } else if (elSlotModal) {
+            elSlotModal.classList.remove('show');
+            elSlotModal.style.display = 'none';
+            elSlotModal.setAttribute('aria-hidden', 'true');
+            document.body.classList.remove('modal-open');
+            document.querySelectorAll('.modal-backdrop').forEach(function (b) { b.remove(); });
+        }
+    }
+
+    function showSlotModal() {
+        if (slotModalInstance) {
+            slotModalInstance.show();
+        } else if (elSlotModal) {
+            elSlotModal.classList.add('show');
+            elSlotModal.style.display = 'block';
+            elSlotModal.removeAttribute('aria-hidden');
+            document.body.classList.add('modal-open');
+        }
+    }
+
+    function updateSlotBar() {
+        if (!cfg.canCreateSales || !elSlotModal) return;
+        if (!slotSelection) {
+            hideSlotModal();
+            return;
+        }
+        if (elSlotBarMeta) {
+            elSlotBarMeta.innerHTML =
+                '<div><strong>' + escapeHtml(cfg.labels.worker) + '</strong>' + escapeHtml(slotSelection.worker_name || '') + '</div>'
+                + '<div><strong>' + escapeHtml(cfg.labels.date) + '</strong>' + escapeHtml(slotSelection.date || '') + '</div>'
+                + '<div><strong>' + escapeHtml(cfg.labels.startTime) + '</strong>' + escapeHtml(slotSelection.from_time || '') + '</div>';
+        }
+        if (elSlotTimePill) {
+            elSlotTimePill.textContent = slotSelection.from_time || '';
+        }
+        if (elSlotContinue) elSlotContinue.disabled = !!slotSelection.blocked;
+        showSlotModal();
+    }
+
+    function cancelSelection() {
+        slotSelection = null;
+        clearSelectionUi();
+        clearHover();
+        hideSlotModal();
+    }
+
+    function slotOverlapsEvents(workerId, slotStart, slotEnd) {
+        const events = lastEventsByWorker[workerId] || lastEventsByWorker[String(workerId)] || [];
+        for (let i = 0; i < events.length; i++) {
+            const ev = events[i];
+            if (ev.from_minutes < slotEnd && ev.to_minutes > slotStart) return true;
+        }
+        return false;
+    }
+
+    function resolveSlotFromPointer(colEl, clientY) {
+        const rect = colEl.getBoundingClientRect();
+        const y = clientY - rect.top;
+        const offsetMins = Math.floor(y / lastPx);
+        const snapped = Math.floor(offsetMins / 15) * 15;
+        const startMins = lastWindow.open_minutes + snapped;
+        if (startMins < lastWindow.open_minutes || startMins + 15 > lastWindow.close_minutes) {
+            return null;
+        }
+        return {
+            from_minutes: startMins,
+            to_minutes: startMins + 15,
+            from_time: minutesLabel(startMins),
+            top: snapped * lastPx
+        };
+    }
+
+    function paintSlotMarker(colEl, slot, selected) {
+        const cls = selected ? 'bc-slot-selected' : 'bc-slot-preview';
+        let el = selected ? colEl.querySelector('.bc-slot-selected') : hoverEl;
+        if (selected) {
+            clearSelectionUi();
+        } else {
+            clearHover();
+        }
+        el = document.createElement('div');
+        el.className = cls + (slot.blocked ? ' is-blocked' : '');
+        el.style.top = slot.top + 'px';
+        el.style.setProperty('--bc-px', lastPx + 'px');
+        el.textContent = slot.from_time;
+        colEl.appendChild(el);
+        if (!selected) hoverEl = el;
+        return el;
+    }
+
+    function bindSlotInteractions(colEl, worker) {
+        if (!cfg.canCreateSales || worker.is_archived) return;
+        colEl.classList.add('is-slottable');
+        colEl.setAttribute('data-worker-id', worker.id);
+        colEl.setAttribute('data-worker-name', worker.name || '');
+
+        colEl.addEventListener('mousemove', function (e) {
+            if (e.target.closest('.bc-event')) {
+                clearHover();
+                return;
+            }
+            const slot = resolveSlotFromPointer(colEl, e.clientY);
+            if (!slot) {
+                clearHover();
+                return;
+            }
+            slot.blocked = slotOverlapsEvents(worker.id, slot.from_minutes, slot.to_minutes);
+            paintSlotMarker(colEl, slot, false);
+        });
+
+        colEl.addEventListener('mouseleave', clearHover);
+
+        colEl.addEventListener('click', function (e) {
+            if (e.target.closest('.bc-event') || e.target.closest('.bc-status-btn')) return;
+            e.preventDefault();
+            e.stopPropagation();
+
+            if (!elBranch || !elBranch.value) {
+                alert(cfg.labels.selectBranch);
+                return;
+            }
+
+            const slot = resolveSlotFromPointer(colEl, e.clientY);
+            if (!slot) return;
+            slot.blocked = slotOverlapsEvents(worker.id, slot.from_minutes, slot.to_minutes);
+            if (slot.blocked) {
+                paintSlotMarker(colEl, slot, true);
+                slotSelection = null;
+                updateSlotBar();
+                return;
+            }
+
+            slotSelection = {
+                branch_id: elBranch.value,
+                worker_id: worker.id,
+                worker_name: worker.name || '',
+                date: elDate.value,
+                from_time: slot.from_time,
+                from_minutes: slot.from_minutes,
+                blocked: false
+            };
+            paintSlotMarker(colEl, slot, true);
+            updateSlotBar();
+        });
+    }
+
+    async function continueToSale() {
+        if (!slotSelection || !cfg.startSaleUrl) return;
+        if (elSlotContinue) elSlotContinue.disabled = true;
+        try {
+            const res = await fetch(cfg.startSaleUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': cfg.csrfToken
+                },
+                credentials: 'same-origin',
+                body: JSON.stringify({
+                    branch_id: slotSelection.branch_id,
+                    worker_id: slotSelection.worker_id,
+                    date: slotSelection.date,
+                    from_time: slotSelection.from_time
+                })
+            });
+            const json = await res.json().catch(function () { return {}; });
+            if (!res.ok) {
+                alert(json.message || cfg.labels.slotUnavailable);
+                if (elSlotContinue) elSlotContinue.disabled = false;
+                return;
+            }
+            window.location.href = json.redirect_url || cfg.salesCartUrl;
+        } catch (err) {
+            console.error(err);
+            alert(cfg.labels.loadingError);
+            if (elSlotContinue) elSlotContinue.disabled = false;
+        }
+    }
+
     function render(data) {
         const workers = Array.isArray(data.workers) ? data.workers : [];
         const windowCfg = data.window || { open_minutes: 8 * 60, close_minutes: 22 * 60, total_minutes: 14 * 60 };
         const byWorker = data.events_by_worker || {};
+        lastWindow = windowCfg;
+        lastEventsByWorker = byWorker;
+        hoverEl = null;
+
+        // Drop selection if day/branch changed away from selection context
+        if (slotSelection && (slotSelection.date !== elDate.value || String(slotSelection.branch_id) !== String(elBranch.value || ''))) {
+            slotSelection = null;
+        }
 
         suppressReload = true;
         renderWorkerFilter(workers);
@@ -501,6 +832,7 @@
             elGrid.innerHTML = '';
             elEmpty.classList.remove('d-none');
             elEmpty.textContent = cfg.labels.noAppointments;
+            updateSlotBar();
             return;
         }
 
@@ -509,11 +841,13 @@
         elGrid.style.setProperty('--bc-cols', String(workers.length));
 
         // 👈 FIXED HEIGHT SCALING FOR PAGE SCROLL
-        const px = (data.px_per_minute || cfg.pxPerMinute) * 2.0; 
+        const px = (data.px_per_minute || cfg.pxPerMinute) * 2.0;
+        lastPx = px;
         const totalMins = windowCfg.total_minutes || 840;
         const height = totalMins * px;
-        
+
         elGrid.style.setProperty('--bc-height', height + 'px');
+        elGrid.style.setProperty('--bc-px', px + 'px');
 
         let html = '<div class="bc-corner"></div>';
         workers.forEach(function (w) {
@@ -542,7 +876,7 @@
 
         workers.forEach(function (w, idx) {
             const events = byWorker[w.id] || byWorker[String(w.id)] || [];
-            html += '<div class="bc-col" style="height:' + height + 'px;grid-column:' + (idx + 2) + '">';
+            html += '<div class="bc-col bc-worker-col" style="height:' + height + 'px;grid-column:' + (idx + 2) + '" data-worker-id="' + w.id + '">';
             events.forEach(function (ev) {
                 const top = (ev.from_minutes - windowCfg.open_minutes) * px;
                 const h = Math.max(24, (ev.to_minutes - ev.from_minutes) * px - 2);
@@ -594,6 +928,28 @@
                 }
             });
         });
+
+        elGrid.querySelectorAll('.bc-worker-col').forEach(function (colEl) {
+            const wid = colEl.getAttribute('data-worker-id');
+            const worker = workers.find(function (w) { return String(w.id) === String(wid); });
+            if (worker) bindSlotInteractions(colEl, worker);
+        });
+
+        // Re-paint selection marker after re-render
+        if (slotSelection) {
+            const col = elGrid.querySelector('.bc-worker-col[data-worker-id="' + slotSelection.worker_id + '"]');
+            if (col) {
+                const top = (slotSelection.from_minutes - lastWindow.open_minutes) * lastPx;
+                paintSlotMarker(col, {
+                    top: top,
+                    from_time: slotSelection.from_time,
+                    blocked: slotOverlapsEvents(slotSelection.worker_id, slotSelection.from_minutes, slotSelection.from_minutes + 15)
+                }, true);
+            } else {
+                slotSelection = null;
+            }
+        }
+        updateSlotBar();
     }
 
     function escapeHtml(str) {
@@ -769,6 +1125,22 @@
         reload();
     });
     elInclude.addEventListener('change', reload);
+
+    if (elSlotCancel) {
+        elSlotCancel.addEventListener('click', cancelSelection);
+    }
+    if (elSlotContinue) {
+        elSlotContinue.addEventListener('click', continueToSale);
+    }
+    if (elSlotModal) {
+        elSlotModal.addEventListener('hidden.bs.modal', function () {
+            if (slotSelection) {
+                slotSelection = null;
+                clearSelectionUi();
+                clearHover();
+            }
+        });
+    }
 
     window.lzOnBookingStatusChanged = function () {
         reload();

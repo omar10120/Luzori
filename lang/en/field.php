@@ -687,5 +687,18 @@ return [
     'search_workers'                 => 'Search',
     'selected_workers'               => 'Selected',
     'workers_filter'                 => 'Team',
+    'continue_to_sale'               => 'Continue to Sale',
+    'cancel_selection'               => 'Cancel',
+    'slot_unavailable'               => 'This slot is unavailable',
+    'select_slot_hint'               => 'Click an empty 15-minute slot to start a sale',
+    'booking_slot_conflict'          => 'Selected time conflicts with an existing appointment for this worker.',
+    'booking_cart_overlap'           => 'Two services in this cart overlap for the same worker.',
+    'booking_slot_must_be_15'        => 'Start time must align to a 15-minute slot.',
+    'booking_end_after_start'        => 'End time must be after start time.',
+    'worker_branch_mismatch'         => 'Worker does not belong to the selected branch.',
+    'calendar_start_time'            => 'Start time',
+    'suggested_duration'             => 'Suggested duration',
+    'minutes'                        => 'minutes',
+    'from_calendar'                  => 'From calendar',
 
 ];

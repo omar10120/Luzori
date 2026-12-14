@@ -727,6 +727,26 @@
                         <h2>{{ $title }}</h2>
                     </div>
                     <div class="card-body">
+                        @php
+                            $bookingContext = $cart['booking_context'] ?? null;
+                        @endphp
+                        @if (!empty($bookingContext) && ($bookingContext['source'] ?? null) === 'booking_calendar')
+                            <div class="alert alert-primary d-flex flex-wrap align-items-center gap-3 mb-3" id="lz-booking-context-panel" role="status">
+                                <div class="flex-grow-1">
+                                    <div class="fw-semibold mb-1">
+                                        <i class="ti ti-calendar-event me-1"></i>{{ __('field.appointment_details') }}
+                                        <span class="badge bg-label-primary ms-1">{{ __('field.from_calendar') }}</span>
+                                    </div>
+                                    <div class="small mb-0">
+                                        <span class="me-3"><strong>{{ __('field.branch') }}:</strong> {{ $bookingContext['branch_name'] ?? ($bookingContext['branch_id'] ?? '-') }}</span>
+                                        <span class="me-3"><strong>{{ __('field.worker') }}:</strong> {{ $bookingContext['worker_name'] ?? '-' }}</span>
+                                        <span class="me-3"><strong>{{ __('field.date') }}:</strong> {{ $bookingContext['date'] ?? '-' }}</span>
+                                        <span><strong>{{ __('field.calendar_start_time') }}:</strong> {{ $bookingContext['from_time'] ?? '-' }}</span>
+                                    </div>
+                                    <div class="small text-muted mt-1">{{ __('field.booking_end_after_start') }} — {{ __('field.to') }} *</div>
+                                </div>
+                            </div>
+                        @endif
                         <!-- Tabs -->
                         <ul class="nav nav-tabs mb-3" role="tablist">
                             <li class="nav-item">
@@ -1910,9 +1930,44 @@
             let selectedCustomerName  = @json(optional($selectedUser ?? null)->name);
             let selectedCustomerPhone = @json(optional($selectedUser ?? null)->phone);
 
+            const bookingContext = @json($cart['booking_context'] ?? null);
+
             let bookingWizardData = {};
             let bookingIds = [];
             let bookingPackageIds = [];
+
+            function addMinutesToTime(hhmm, minutes) {
+                if (!hhmm) return '';
+                const parts = String(hhmm).split(':');
+                let total = (parseInt(parts[0], 10) || 0) * 60 + (parseInt(parts[1], 10) || 0) + (parseInt(minutes, 10) || 0);
+                total = Math.max(0, Math.min(24 * 60 - 1, total));
+                const h = String(Math.floor(total / 60)).padStart(2, '0');
+                const m = String(total % 60).padStart(2, '0');
+                return h + ':' + m;
+            }
+
+            function resolveBookingPrefill(serviceData) {
+                const today = '{{ Carbon\Carbon::now()->toDateString() }}';
+                const nowFrom = '{{ Carbon\Carbon::now()->format('H:i') }}';
+                const nowTo = '{{ Carbon\Carbon::now()->addHour()->format('H:i') }}';
+                if (!bookingContext || bookingContext.source !== 'booking_calendar') {
+                    return { date: today, worker_id: null, from_time: nowFrom, to_time: nowTo };
+                }
+                const from = bookingContext.from_time || nowFrom;
+                let to = nowTo;
+                const maxTime = serviceData && serviceData.max_time ? parseInt(serviceData.max_time, 10) : 0;
+                if (maxTime > 0) {
+                    to = addMinutesToTime(from, maxTime);
+                } else {
+                    to = '';
+                }
+                return {
+                    date: bookingContext.date || today,
+                    worker_id: bookingContext.worker_id || null,
+                    from_time: from,
+                    to_time: to
+                };
+            }
 
             // Configuration from PHP to avoid mixing PHP and JS logic below
             const posConfig = {
@@ -2310,6 +2365,11 @@
                     var servicePrice = service.price || 0;
                     var hasCommission = service.has_commission || false;
                     var workers = get_workers(service.id);
+                    var prefill = resolveBookingPrefill(service);
+                    var suggestedNote = '';
+                    if (bookingContext && bookingContext.source === 'booking_calendar' && service.max_time) {
+                        suggestedNote = `<small class="text-muted d-block mt-1">{{ __('field.suggested_duration') }}: ${parseInt(service.max_time, 10)} {{ __('field.minutes') }}</small>`;
+                    }
 
                     var service_info = `
                         <div class="lz-service-block" data-service-id="${service.id}">
@@ -2317,7 +2377,7 @@
                             <div class="row g-3 align-items-end">
                                 <div class="col-12 col-md-3">
                                     <label class="form-label">{{ __('field.date') }}</label>
-                                    <input type="date" class="form-control" name="service[${service.id}][date]" value="{{ Carbon\Carbon::now()->toDateString() }}" />
+                                    <input type="date" class="form-control" name="service[${service.id}][date]" value="${prefill.date}" />
                                 </div>
                                 <div class="col-12 col-md-3">
                                     <label class="form-label">{{ __('field.worker') }}</label>
@@ -2326,17 +2386,19 @@
                         const centerUserName = '{{ $centerUser->name ?? "" }}';
                         const workerPhone = worker.phone || '';
                         const displayText = `${worker.name} - ${workerPhone} (${centerUserName})`;
-                        service_info += `<option value="${worker.id}" data-worker-percentage="${worker.percentage || 0}">${displayText}</option>`;
+                        const selected = prefill.worker_id && String(prefill.worker_id) === String(worker.id) ? ' selected' : '';
+                        service_info += `<option value="${worker.id}" data-worker-percentage="${worker.percentage || 0}"${selected}>${displayText}</option>`;
                     });
                     service_info += `</select>
                                 </div>
                                 <div class="col-12 col-md-3">
                                     <label class="form-label">{{ __('field.from') }}</label>
-                                    <input type="time" class="form-control" name="service[${service.id}][from_time]" value="{{ Carbon\Carbon::now()->format('H:i') }}" />
+                                    <input type="time" class="form-control" name="service[${service.id}][from_time]" value="${prefill.from_time}" />
                                 </div>
                                 <div class="col-12 col-md-3">
-                                    <label class="form-label">{{ __('field.to') }}</label>
-                                    <input type="time" class="form-control" name="service[${service.id}][to_time]" value="{{ Carbon\Carbon::now()->addHour()->format('H:i') }}" />
+                                    <label class="form-label">{{ __('field.to') }} <span class="text-danger">*</span></label>
+                                    <input type="time" class="form-control" name="service[${service.id}][to_time]" value="${prefill.to_time}" required />
+                                    ${suggestedNote}
                                 </div>`;
 
                     if (posConfig.hasCommissionPermission && posConfig.allowedCommissionType) {

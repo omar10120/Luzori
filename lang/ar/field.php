@@ -678,5 +678,18 @@ return [
     'search_workers'                 => 'بحث',
     'selected_workers'               => 'محدد',
     'workers_filter'                 => 'الفريق',
+    'continue_to_sale'               => 'متابعة إلى البيع',
+    'cancel_selection'               => 'إلغاء',
+    'slot_unavailable'               => 'هذه الفترة غير متاحة',
+    'select_slot_hint'               => 'انقر على فترة فارغة (١٥ دقيقة) لبدء بيع',
+    'booking_slot_conflict'          => 'الوقت المحدد يتعارض مع موعد موجود لنفس الموظف.',
+    'booking_cart_overlap'           => 'خدمتان في السلة تتداخلان لنفس الموظف.',
+    'booking_slot_must_be_15'        => 'وقت البداية يجب أن يكون على فترة ١٥ دقيقة.',
+    'booking_end_after_start'        => 'وقت النهاية يجب أن يكون بعد وقت البداية.',
+    'worker_branch_mismatch'         => 'الموظف لا ينتمي للفرع المحدد.',
+    'calendar_start_time'            => 'وقت البداية',
+    'suggested_duration'             => 'المدة المقترحة',
+    'minutes'                        => 'دقيقة',
+    'from_calendar'                  => 'من التقويم',
 
 ];

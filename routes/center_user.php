@@ -531,6 +531,8 @@ Route::group(['middleware' => ['auth_center_user:center_user', 'trusted_device']
             Route::get('bookings-calendar/events', 'events')->name('bookings-calendar.events');
             Route::get('bookings-calendar/detail/{id}', 'showDetail')->name('bookings-calendar.detail');
             Route::get('bookings-calendar/sale-panel/{saleId}', 'salePanel')->name('bookings-calendar.sale-panel');
+            Route::post('bookings-calendar/check-slot', 'checkSlot')->name('bookings-calendar.check-slot');
+            Route::post('bookings-calendar/start-sale', 'startSale')->name('bookings-calendar.start-sale');
         });
     });
 

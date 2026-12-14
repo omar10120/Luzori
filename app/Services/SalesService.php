@@ -47,9 +47,10 @@ class SalesService
     {
         $services = Service::with('translation')
             ->orderBy('id')
-            ->get(['id', 'category_id', 'price', 'has_commission']);
+            ->get(['id', 'category_id', 'price', 'has_commission', 'max_time']);
 
-        // Resolve the branch up-front so products can be scoped to it
+        // Resolve the branch up-front so products can be scoped to it.
+        // Calendar → Sale: validated booking_context.branch_id wins over customer branch.
         $selectedId = !empty($cart['client_id']) ? (int) $cart['client_id'] : null;
         $selectedUser = $selectedId
             ? User::query()
@@ -58,7 +59,14 @@ class SalesService
                 ->find($selectedId)
             : null;
 
-        $branchId = $selectedUser?->branch_id ?? $centerUser->branch_id ?? null;
+        $contextBranchId = !empty($cart['booking_context']['branch_id'])
+            ? (int) $cart['booking_context']['branch_id']
+            : null;
+
+        $branchId = $contextBranchId
+            ?? $selectedUser?->branch_id
+            ?? $centerUser->branch_id
+            ?? null;
         
 
         
@@ -229,6 +237,10 @@ class SalesService
             if (!$branchId) {
                 throw new \Exception('No branch found for this sale');
             }
+
+            // Authoritative availability: Worker row locks + overlap query (shared by POS + App API).
+            app(BookingAvailabilityService::class)
+                ->assertCartIntervalsAvailable($cartData['items'] ?? [], (int) $branchId);
 
             // Create Sale record
             $sale = Sale::create([
@@ -999,6 +1011,10 @@ class SalesService
     {
         if (!empty($overrides['branch_id'])) {
             return (int) $overrides['branch_id'];
+        }
+
+        if (!empty($cartData['booking_context']['branch_id'])) {
+            return (int) $cartData['booking_context']['branch_id'];
         }
 
         $centerUserBranchId = auth('center_user')->user()?->branch_id;
