@@ -20,6 +20,7 @@ use App\Services\SalesService;
 use App\Services\AppNotificationService;
 use App\Services\SaleOtpService;
 use App\Services\CustomerSearchService;
+use App\Models\Invoice_Settings;
 use App\Models\PaymentMethod;
 use App\Traits\CategoryTreeTrait;
 use Illuminate\Http\Request;
@@ -650,11 +651,18 @@ class SalesController extends Controller
             // Failures keep cart + booking_context intact.
             session()->forget('sales_cart');
 
-            return MyHelper::responseJSON('redirect_to_home', Response::HTTP_CREATED, [
+            $payload = [
                 'redirect_url' => route('center_user.sales.index'),
                 'sale_id' => $sale->id,
-                'print_url' => route('center_user.sales.print', ['id' => $sale->id, 'auto' => 1]),
-            ]);
+            ];
+
+            // Only auto-print when Invoice Settings → Auto Print Sale After Payment is on.
+            $autoPrint = (bool) (Invoice_Settings::query()->value('auto_print_sale') ?? false);
+            if ($autoPrint) {
+                $payload['print_url'] = route('center_user.sales.print', ['id' => $sale->id, 'auto' => 1]);
+            }
+
+            return MyHelper::responseJSON('redirect_to_home', Response::HTTP_CREATED, $payload);
         } catch (\Exception $e) {
             return MyHelper::responseJSON($e->getMessage(), Response::HTTP_INTERNAL_SERVER_ERROR);
         }
