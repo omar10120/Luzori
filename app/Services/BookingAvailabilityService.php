@@ -178,11 +178,11 @@ class BookingAvailabilityService
                     if ($a['date'] !== $b['date']) {
                         continue;
                     }
-                    if ($a['from_minutes'] < $b['to_minutes'] && $b['from_minutes'] < $a['to_minutes']) {
-                        throw new \RuntimeException(
-                            __('field.booking_cart_overlap') ?? 'Two services in this cart overlap for the same worker.'
-                        );
-                    }
+                    // if ($a['from_minutes'] < $b['to_minutes'] && $b['from_minutes'] < $a['to_minutes']) {
+                    //     throw new \RuntimeException(
+                    //         __('field.booking_cart_overlap') ?? 'Two services in this cart overlap for the same worker.'
+                    //     );
+                    // }
                 }
             }
         }
