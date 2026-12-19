@@ -1177,6 +1177,9 @@ class SalesController extends Controller
                     'client',
                     'saleItems',
                     'branch',
+                    'tips' => function ($q) {
+                        $q->withTrashed();
+                    },
                     'buyProducts' => function ($q) {
                         $q->withTrashed()->with('details');
                     },
@@ -1305,6 +1308,8 @@ class SalesController extends Controller
                         // We do NOT delete $booking->details() to preserve history.
                         $booking->delete();
                     }
+                    // ---- 3b. Cascade SOFT-delete sale tips ----
+                    $sale->tips()->delete();
 
                     // ---- 4. SOFT-delete the sale ----
                     // SaleItem does not use SoftDeletes, so these records remain linked to the soft-deleted Sale.

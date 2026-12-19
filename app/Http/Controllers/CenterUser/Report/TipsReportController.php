@@ -182,10 +182,11 @@ class TipsReportController extends Controller
                 | day the sale was rung up.
                 */
                 $temp_sale_tips_new = SaleTip::query()
-                    ->join('sales', 'sales.id', '=', 'sale_tips.sale_id')
-                    ->whereYear('sales.created_at', $selected_year)
-                    ->whereMonth('sales.created_at', $selected_month)
-                    ->where('sale_tips.tip', '>', 0);
+                ->join('sales', 'sales.id', '=', 'sale_tips.sale_id')
+                ->whereNull('sales.deleted_at')          // ✅ ignore deleted sales
+                ->whereYear('sales.created_at', $selected_year)
+                ->whereMonth('sales.created_at', $selected_month)
+                ->where('sale_tips.tip', '>', 0);
 
                 if ($branch_id_filter) {
                     $temp_sale_tips_new->where('sales.branch_id', $branch_id_filter);

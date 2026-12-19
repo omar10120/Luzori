@@ -180,9 +180,10 @@ class StaffReportController extends Controller
             | day the sale was rung up.
             */
             $temp_sale_tips_new = SaleTip::query()
-                ->join('sales', 'sales.id', '=', 'sale_tips.sale_id')
-                ->whereBetween('sales.created_at', [$date_from->copy()->startOfDay(), $date_to->copy()->endOfDay()])
-                ->where('sale_tips.tip', '>', 0);
+            ->join('sales', 'sales.id', '=', 'sale_tips.sale_id')
+            ->whereNull('sales.deleted_at')          // ✅ ignore deleted sales
+            ->whereBetween('sales.created_at', [$date_from->copy()->startOfDay(), $date_to->copy()->endOfDay()])
+            ->where('sale_tips.tip', '>', 0);
 
             if ($branch_id_filter) {
                 $temp_sale_tips_new->where('sales.branch_id', $branch_id_filter);

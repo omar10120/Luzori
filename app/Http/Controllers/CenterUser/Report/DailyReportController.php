@@ -438,6 +438,7 @@ class DailyReportController extends Controller
 */
 $temp_sale_tips_new = SaleTip::query()
 ->join('sales', 'sales.id', '=', 'sale_tips.sale_id')
+->whereNull('sales.deleted_at')          // ✅ ignore deleted sales
 ->whereRaw('DATE(sales.created_at)="' . $date . '"')
 ->where('sale_tips.tip', '>', 0);
 
