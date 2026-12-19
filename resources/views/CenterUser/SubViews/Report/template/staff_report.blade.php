@@ -103,7 +103,18 @@
                                 $firstusers_last_total_tips[$value->id] += $result['tips'][$date][$value->id];
                                 $firstusers_last_total[$value->id] += $result['price'][$date][$value->id];
                             @endphp
-                            <td>{{ number_format($result['price'][$date][$value->id], 2, '.', '') }}</td>
+                            @php
+    $dayPrice = (float) ($result['price'][$date][$value->id] ?? 0);
+    $dayTip   = (float) ($result['tips'][$date][$value->id] ?? 0);
+@endphp
+<td>
+    <div>{{ number_format($dayPrice, 2, '.', '') }}</div>
+    @if($dayTip > 0)
+        <div style="color:#1a6b5a;font-size:10px;font-weight:700;">
+            +Tip {{ number_format($dayTip, 2, '.', '') }}
+        </div>
+    @endif
+</td>
                         @endforeach
                     </tr>
                 @endforeach
@@ -204,7 +215,18 @@
                                 $secondusers_last_total_tips[$value->id] += $result['tips'][$date][$value->id];
                                 $secondusers_last_total_price[$value->id] += $result['price'][$date][$value->id];
                             @endphp
-                            <td>{{ number_format($result['price'][$date][$value->id], 2, '.', '') }}</td>
+                            @php
+    $dayPrice = (float) ($result['price'][$date][$value->id] ?? 0);
+    $dayTip   = (float) ($result['tips'][$date][$value->id] ?? 0);
+@endphp
+<td>
+    <div>{{ number_format($dayPrice, 2, '.', '') }}</div>
+    @if($dayTip > 0)
+        <div style="color:#1a6b5a;font-size:10px;font-weight:700;">
+            +Tip {{ number_format($dayTip, 2, '.', '') }}
+        </div>
+    @endif
+</td>
                         @endforeach
                     </tr>
                 @endforeach
@@ -301,7 +323,18 @@
                                     }
                                     $restusers_last_total[$value->id] += $result['price'][$date][$value->id];
                                 @endphp
-                                <td>{{ number_format($result['price'][$date][$value->id], 2, '.', '') }}</td>
+                                @php
+    $dayPrice = (float) ($result['price'][$date][$value->id] ?? 0);
+    $dayTip   = (float) ($result['tips'][$date][$value->id] ?? 0);
+@endphp
+<td>
+    <div>{{ number_format($dayPrice, 2, '.', '') }}</div>
+    @if($dayTip > 0)
+        <div style="color:#1a6b5a;font-size:10px;font-weight:700;">
+            +Tip {{ number_format($dayTip, 2, '.', '') }}
+        </div>
+    @endif
+</td>
                             @endforeach
                         </tr>
                     @endforeach
