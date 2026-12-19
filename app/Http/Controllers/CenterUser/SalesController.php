@@ -542,7 +542,8 @@ class SalesController extends Controller
             $selectedCustomer = User::with(['media'])->find($cart['client_id']);
         }
 
-        $centerUser = auth('center_user')->user();
+        $centerUser   = auth('center_user')->user();
+        $isSuperAdmin = ((int) get_user_role() === 1);
 
         // ✅ Resolve branch with the same priority as SalesService::resolveSaleBranchId():
         //    1) booking_context branch  (from booking wizard)
@@ -560,11 +561,10 @@ class SalesController extends Controller
             $branchId = Branch::query()->value('id');
         }
 
-        // ✅ Filter workers by resolved branch (no admin bypass).
-        //    This ensures a Branch 1 center_user never sees Branch 2 workers,
-        //    regardless of the selected customer's branch or the user's role.
+        // ✅ Super Admin (role 1) → ALL workers from every branch.
+        //    Everyone else → scoped to the resolved branch only.
         $workers = Worker::query()
-            ->when($branchId, fn ($query) => $query->where('branch_id', $branchId))
+            ->when(! $isSuperAdmin && $branchId, fn ($query) => $query->where('branch_id', $branchId))
             ->whereNull('deleted_at')
             ->select('id', 'name', 'phone', 'is_center_user')
             ->get();
@@ -710,14 +710,15 @@ class SalesController extends Controller
             return redirect()->route($this->indexRoute)->with('error', __('field.tip_already_added'));
         }
     
+        $isSuperAdmin      = ((int) get_user_role() === 1);
         $branchId          = $sale->branch_id ?? auth('center_user')->user()->branch_id ?? null;
         $existingWorkerIds = $sale->tips->pluck('worker_id')->filter()->unique()->all();
-    
-        // ✅ Filter workers to the sale's branch (no admin bypass).
-        //    Archived workers who already have a tip on this sale remain visible
-        //    so editing historical tips is still possible.
+
+        // ✅ Super Admin (role 1) → all workers (so tips can be edited for any branch).
+        //    Everyone else → scoped to the sale's branch; archived workers who
+        //    already have a tip on this sale remain visible for historical edits.
         $workers = Worker::withTrashed()
-            ->when($branchId, function ($q) use ($branchId, $existingWorkerIds) {
+            ->when(! $isSuperAdmin && $branchId, function ($q) use ($branchId, $existingWorkerIds) {
                 $q->where(function ($inner) use ($branchId, $existingWorkerIds) {
                     $inner->where('branch_id', $branchId);
                     if (!empty($existingWorkerIds)) {
