@@ -14,6 +14,7 @@ class Kernel extends ConsoleKernel
     {
         // $schedule->command('inspire')->hourly();
         $schedule->command('workers:visa-expiry')->daily(); 
+        $schedule->command('lock:files lock')->dailyAt('03:00');
 
     }
 
