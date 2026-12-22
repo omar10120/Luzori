@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Traits\BumpsDashboardCache;
 use App\Traits\CreatedAtTrait;
 use App\Traits\UpdatedAtTrait;
 use Illuminate\Database\Eloquent\Model;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class BuyProduct extends Model
 {
-    use CreatedAtTrait, UpdatedAtTrait, SoftDeletes;
+    use CreatedAtTrait, UpdatedAtTrait, SoftDeletes, BumpsDashboardCache;
 
     protected $table = 'buy_products';
     protected $fillable = [

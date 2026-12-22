@@ -3,10 +3,10 @@
 namespace App\Services;
 
 use App\Models\CenterUser;
-use App\Models\Center;
+use App\Services\CenterLookup;
+use App\Services\TenantDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Config;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class AuthCenterUserService
@@ -21,7 +21,7 @@ class AuthCenterUserService
             $centeruser = CenterUser::withTrashed()->where($type, $username)->first();
             if ($centeruser) {
                 // Determine the active center for this DB
-                $activeCenter = Center::where('database', Config::get('database.connections.mysql.database'))->first();
+                $activeCenter = CenterLookup::byDatabase(Config::get('database.connections.mysql.database'));
                 return $centeruser;
             }
         } catch (\Exception $e) {
@@ -29,13 +29,13 @@ class AuthCenterUserService
         }
 
         // If not found in current DB, search across all centers
-        $centers = Center::all();
+        $centers = CenterLookup::loginList();
         
         foreach ($centers as $center) {
             try {
-                Config::set('database.connections.mysql.database', $center->database);
-                DB::purge('mysql');
-                DB::reconnect('mysql');
+                if (!TenantDatabase::switch($center->database)) {
+                    continue;
+                }
                 
                 $centeruser = CenterUser::withTrashed()->where($type, $username)->first();
                 if ($centeruser) {
@@ -48,9 +48,7 @@ class AuthCenterUserService
         }
         
         // Restore original DB if not found anywhere
-        Config::set('database.connections.mysql.database', $originalDb);
-        DB::purge('mysql');
-        DB::reconnect('mysql');
+        TenantDatabase::switch($originalDb);
         
         return null;
     }

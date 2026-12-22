@@ -34,6 +34,7 @@ use App\Models\Worker;
 use App\Models\InventoryMovement;
 use App\Models\Invoice_Settings;
 use App\Models\Center;
+use App\Services\CenterLookup;
 
 use App\Services\InventoryMovementService;
 
@@ -1312,6 +1313,6 @@ class SalesService
             $domain = 'center';
         }
 
-        return $domain ? Center::where('domain', $domain)->first() : null;
+        return $domain ? CenterLookup::byDomain($domain) : null;
     }
 }

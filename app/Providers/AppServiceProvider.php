@@ -3,11 +3,12 @@
 namespace App\Providers;
 
 use App\Enums\PageEnum;
-use App\Models\Center;
 use App\Models\Page;
 use App\Services\AppNotificationService;
+use App\Services\CenterLookup;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Vite;
 
@@ -46,7 +47,7 @@ class AppServiceProvider extends ServiceProvider
 
             if (str_contains(url()->current(), 'admin')) {
                 if (auth('admin')->check()) {
-                    $brand = Page::where('type', PageEnum::WebsiteName->value)->first()?->value;
+                    $brand = self::cachedWebsiteName();
                     $view->with('brand', $brand);
                     $loggin = true;
                     $context = 'admin';
@@ -55,7 +56,7 @@ class AppServiceProvider extends ServiceProvider
                 if (!str_contains(url()->current(), 'center_user/login')) {
                     try {
                         if (auth('center_user')->check()) {
-                            $brand = Page::where('type', PageEnum::WebsiteName->value)->first()?->value;
+                            $brand = self::cachedWebsiteName();
                             $view->with('brand', $brand);
                             $loggin = true;
                             $context = 'center_user';
@@ -73,10 +74,10 @@ class AppServiceProvider extends ServiceProvider
                     if ($context === 'center_user') {
                         $currentDb = Config::get('database.connections.mysql.database');
                         $center = $currentDb
-                            ? Center::where('database', $currentDb)->first()
+                            ? CenterLookup::byDatabase($currentDb)
                             : null;
                         if (!$center && session()->has('active_center_domain')) {
-                            $center = Center::where('domain', session('active_center_domain'))->first();
+                            $center = CenterLookup::byDomain(session('active_center_domain'));
                         }
 
                         if ($center) {
@@ -101,6 +102,10 @@ class AppServiceProvider extends ServiceProvider
             }
         });
 
+        Page::saved(function () {
+            Cache::forget('page:website_name:'.Config::get('database.connections.mysql.database').':'.app()->getLocale());
+        });
+
         Vite::useStyleTagAttributes(function (?string $src, string $url, ?array $chunk, ?array $manifest) {
             if ($src !== null) {
                 return [
@@ -108,6 +113,16 @@ class AppServiceProvider extends ServiceProvider
                 ];
             }
             return [];
+        });
+    }
+
+    private static function cachedWebsiteName()
+    {
+        $db = (string) Config::get('database.connections.mysql.database');
+        $locale = app()->getLocale();
+
+        return Cache::remember('page:website_name:'.$db.':'.$locale, 300, function () {
+            return Page::where('type', PageEnum::WebsiteName->value)->first()?->value;
         });
     }
 }

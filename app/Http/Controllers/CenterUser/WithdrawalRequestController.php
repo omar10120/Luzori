@@ -7,6 +7,7 @@ use App\Helpers\MyHelper;
 use App\Http\Controllers\Controller;
 use App\Models\Center;
 use App\Models\CenterWithdrawalRequest;
+use App\Services\CenterLookup;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
@@ -18,7 +19,7 @@ class WithdrawalRequestController extends Controller
     {
         // Get center from connection
         $currentDb = config('database.connections.mysql.database');
-        $center = Center::where('database', $currentDb)->first();
+        $center = CenterLookup::byDatabase($currentDb);
 
         $title = __('locale.withdrawal_requests');
         $walletBalance = $center ? $center->wallet : 0;
@@ -31,7 +32,7 @@ class WithdrawalRequestController extends Controller
     {
         // Get center from connection
         $currentDb = config('database.connections.mysql.database');
-        $center = Center::where('database', $currentDb)->first();
+        $center = CenterLookup::byDatabase($currentDb);
 
         if (!$center) {
             return MyHelper::responseJSON(__('admin.an_error_occurred'), Response::HTTP_INTERNAL_SERVER_ERROR);

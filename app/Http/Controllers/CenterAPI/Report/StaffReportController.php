@@ -6,10 +6,11 @@ use App\Helpers\MyHelper;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Reports\StaffReport\StaffReportResource;
 use Illuminate\Http\Request;
-use App\Models\Booking;
 use App\Models\Vacation;
 use App\Models\Worker;
+use Carbon\Carbon;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 
 class StaffReportController extends Controller
 {
@@ -23,15 +24,6 @@ class StaffReportController extends Controller
         $discountUsers = [];
 
         if (!empty($request->year)) {
-            $temp_report = Booking::whereRaw('YEAR(booking_date)="' . $request->year . '"')
-                ->whereRaw('MONTH(booking_date)="' . $request->month . '"')
-                ->with('details');
-
-            if (!empty($request->branch_id)) {
-                $temp_report->where('branch_id', $request->branch_id);
-            }
-
-            $report = $temp_report->get();
             $temp_users = Worker::query();
             if (get_user_role() != 1) {
                 $temp_users->where('branch_id', auth('center_api')->user()->branch_id);
@@ -74,23 +66,30 @@ class StaffReportController extends Controller
             }
 
             if (isset($result['price']) && isset($result['tips'])) {
-                if (!$report->isEmpty()) {
-                    foreach ($report as $value) {
-                        $booking_date_str = $value->booking_date->format('Y-m-d');
-                        if (isset($result['price'][$booking_date_str]) && isset($result['tips'][$booking_date_str])) {
-                            if (!$value->details->isEmpty()) {
-                                foreach ($value->details as $detail) {
-                                    if (!isset($result['price'][$booking_date_str][$detail->worker_id]) && !isset($result['tips'][$booking_date_str][$detail->worker_id])) {
-                                        continue;
-                                    }
-                                    $price = $detail->price;
-                                    $tip = $detail->tip;
-                                    $result['price'][$booking_date_str][$detail->worker_id] += $price;
-                                    $result['tips'][$booking_date_str][$detail->worker_id] += $tip;
-                                }
-                            }
-                        }
+                $monthStart = Carbon::create((int) $request->year, (int) $request->month, 1)->startOfMonth()->toDateString();
+                $monthEnd = Carbon::create((int) $request->year, (int) $request->month, 1)->endOfMonth()->toDateString();
+
+                $agg = DB::table('bookings_details')
+                    ->join('bookings', 'bookings.id', '=', 'bookings_details.booking_id')
+                    ->whereNull('bookings.deleted_at')
+                    ->whereBetween('bookings.booking_date', [$monthStart.' 00:00:00', $monthEnd.' 23:59:59']);
+
+                if (!empty($request->branch_id)) {
+                    $agg->where('bookings.branch_id', $request->branch_id);
+                }
+
+                $rows = $agg
+                    ->selectRaw('DATE(bookings.booking_date) as booking_day, bookings_details.worker_id, SUM(bookings_details.price) as price_total, SUM(bookings_details.tip) as tip_total')
+                    ->groupBy(DB::raw('DATE(bookings.booking_date)'), 'bookings_details.worker_id')
+                    ->get();
+
+                foreach ($rows as $row) {
+                    $booking_date_str = substr((string) $row->booking_day, 0, 10);
+                    if (!isset($result['price'][$booking_date_str][$row->worker_id]) && !isset($result['tips'][$booking_date_str][$row->worker_id])) {
+                        continue;
                     }
+                    $result['price'][$booking_date_str][$row->worker_id] += (float) $row->price_total;
+                    $result['tips'][$booking_date_str][$row->worker_id] += (float) $row->tip_total;
                 }
             }
 

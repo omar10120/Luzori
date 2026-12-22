@@ -3,10 +3,10 @@
 namespace App\Http\Middleware;
 
 use App\Models\Center;
+use App\Services\CenterLookup;
+use App\Services\TenantDatabase;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Config;
-use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 class SetActiveCenterCp
@@ -27,13 +27,13 @@ class SetActiveCenterCp
         $subdomain = $this->resolveSubdomain($host, $parts);
 
         if (in_array($host, ['127.0.0.1', 'localhost'], true)) {
-            $center = Center::where('domain', 'meenscare')->first();
+            $center = CenterLookup::byDomain('meenscare');
 
             return $this->applyCenter($request, $next, $center);
         }   
 
         if ($subdomain && $subdomain !== 'dashboard') {
-            $center = Center::where('domain', $subdomain)->first();
+            $center = CenterLookup::byDomain($subdomain);
             
             if (!$center) {
                 abort(404, 'Center not found');
@@ -43,7 +43,7 @@ class SetActiveCenterCp
         }
 
         if (($subdomain === 'dashboard' || !$subdomain) && session()->has('active_center_domain')) {
-            $center = Center::where('domain', session('active_center_domain'))->first();
+            $center = CenterLookup::byDomain(session('active_center_domain'));
 
             return $this->applyCenter($request, $next, $center);
         }
@@ -68,33 +68,7 @@ class SetActiveCenterCp
 
     private function configureCenterDatabase(Center $center): void
     {
-        $database = $center->database;
-        if (!is_string($database) || $database === '') {
-            return;
-        }
-
-        Config::set('database.connections.mysql.database', $database);
-
-        if (!preg_match('/^[A-Za-z0-9_-]+$/', $database)) {
-            DB::purge('mysql');
-            DB::reconnect('mysql');
-
-            return;
-        }
-
-        $connection = DB::connection('mysql');
-
-        if ($connection->getDatabaseName() === $database && $connection->getPdo()) {
-            return;
-        }
-
-        try {
-            $connection->getPdo()->exec('USE `'.$database.'`');
-            $connection->setDatabaseName($database);
-        } catch (\Throwable $e) {
-            DB::purge('mysql');
-            DB::reconnect('mysql');
-        }
+        TenantDatabase::switch($center->database);
     }
 
     private function centerIsExpired(Center $center): bool

@@ -6,6 +6,7 @@ use App\Helpers\MyHelper;
 use App\Http\Controllers\Controller;
 use App\Models\Center;
 use App\Services\AppNotificationService;
+use App\Services\CenterLookup;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Config;
@@ -15,9 +16,9 @@ class InboxNotificationController extends Controller
     protected function currentCenter(): ?Center
     {
         $currentDb = Config::get('database.connections.mysql.database');
-        return Center::where('database', $currentDb)->first()
+        return CenterLookup::byDatabase($currentDb)
             ?? (session('active_center_domain')
-                ? Center::where('domain', session('active_center_domain'))->first()
+                ? CenterLookup::byDomain(session('active_center_domain'))
                 : null);
     }
 

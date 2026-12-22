@@ -155,7 +155,7 @@ class BookingController extends Controller
         if ($pendingOutsideAmount > 0) {
             // Find center in central database by current database name
             $currentDb = config('database.connections.mysql.database');
-            $center = \App\Models\Center::where('database', $currentDb)->first();
+            $center = \App\Services\CenterLookup::byDatabase($currentDb);
             if ($center) {
                 $center->incrementWallet($pendingOutsideAmount);
             }

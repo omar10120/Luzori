@@ -3,12 +3,11 @@
 namespace App\Http\Middleware;
 
 use App\Helpers\MyHelper;
-use App\Models\Center;
+use App\Services\CenterLookup;
+use App\Services\TenantDatabase;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Config;
-use Illuminate\Support\Facades\DB;
 
 class SetActiveCenter
 {
@@ -55,13 +54,12 @@ class SetActiveCenter
 
         $domain = $request->header('domain');
         if ($domain) {
-            $center = Center::where('domain', $domain)->first();
+            $center = CenterLookup::byDomain($domain);
             if ($center) {
                 if ($center->expire_date && now()->gt($center->expire_date)) {
                     return MyHelper::responseJSON(__('api.center_expired'), Response::HTTP_PAYMENT_REQUIRED);
                 }
-                Config::set('database.connections.mysql.database', $center->database);
-                DB::reconnect();
+                TenantDatabase::switch($center->database);
                 return $next($request);
             }
             

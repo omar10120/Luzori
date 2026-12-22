@@ -186,7 +186,7 @@
             @php
                 $activeCenter = null;
                 if (session('active_center_domain')) {
-                    $activeCenter = \App\Models\Center::where('domain', session('active_center_domain'))->first();
+                    $activeCenter = \App\Services\CenterLookup::byDomain(session('active_center_domain'));
                 }
                 $trustedDevicesEnabled = (bool) ($activeCenter?->trusted_devices_enabled ?? false);
             @endphp

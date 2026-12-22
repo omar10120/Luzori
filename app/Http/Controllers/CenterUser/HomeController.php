@@ -5,7 +5,6 @@ namespace App\Http\Controllers\CenterUser;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Booking;
-use App\Models\BookingDetail;
 use App\Models\Worker;
 use App\Models\UserWallet;
 use App\Models\Service;
@@ -15,6 +14,7 @@ use App\Models\Product;
 use Carbon\Carbon;
 use App\Datatables\CenterUser\ServiceDataTable;
 use Illuminate\Support\Facades\DB;
+use App\Services\DashboardCache;
 
 class HomeController extends Controller
 {
@@ -31,16 +31,37 @@ class HomeController extends Controller
         $currency = trim(get_currency());
 
         if ($request->query('only') === 'sales') {
+            $latestSales = DashboardCache::remember(
+                'sales:'.$salesPeriod.':'.app()->getLocale().':'.now()->toDateString(),
+                fn () => $this->getLatestSales($salesPeriod)
+            );
+
             return response()->json([
                 'sales_period' => $salesPeriod,
-                'latest_sales' => $this->presentLatestSales($this->getLatestSales($salesPeriod), $currency),
+                'latest_sales' => $this->presentLatestSales($latestSales, $currency),
                 'currency' => $currency,
             ]);
         }
 
-        $today = now()->format('Y-m-d');
-        $thisMonth = now()->format('Y-m');
-        $statistics = $this->getStatistics($today, $thisMonth);
+        $payload = DashboardCache::remember(
+            'full:'.$salesPeriod.':'.app()->getLocale().':'.now()->toDateString(),
+            function () use ($salesPeriod) {
+                $today = now()->format('Y-m-d');
+                $thisMonth = now()->format('Y-m');
+                $statistics = $this->getStatistics($today, $thisMonth);
+
+                return [
+                    'statistics' => $statistics,
+                    'popular_services' => $this->getPopularServices($thisMonth),
+                    'revenue_trends' => $this->getRevenueTrends(now()->year, now()->month),
+                    'earnings_per_week' => $this->getEarningsPerWeek(),
+                    'latest_sales' => $this->getLatestSales($salesPeriod),
+                    'rating_stats' => $this->getRatingStats($statistics),
+                ];
+            }
+        );
+
+        $statistics = $payload['statistics'];
 
         return response()->json([
             'statistics' => [
@@ -49,14 +70,24 @@ class HomeController extends Controller
                 'services_count' => number_format($statistics['services_count']),
                 'today_revenue' => number_format($statistics['today_revenue'], 0).' '.$currency,
             ],
-            'popular_services' => $this->getPopularServices($thisMonth),
-            'revenue_trends' => $this->getRevenueTrends(now()->year, now()->month),
-            'earnings_per_week' => $this->getEarningsPerWeek(),
-            'latest_sales' => $this->presentLatestSales($this->getLatestSales($salesPeriod), $currency),
+            'popular_services' => $payload['popular_services'],
+            'revenue_trends' => $payload['revenue_trends'],
+            'earnings_per_week' => $payload['earnings_per_week'],
+            'latest_sales' => $this->presentLatestSales($payload['latest_sales'], $currency),
             'rating_stats' => $this->getRatingStats($statistics),
             'currency' => $currency,
             'sales_period' => $salesPeriod,
         ]);
+    }
+
+    private function monthBounds(string $thisMonth): array
+    {
+        $month = Carbon::parse($thisMonth.'-01');
+
+        return [
+            $month->copy()->startOfMonth()->toDateString(),
+            $month->copy()->endOfMonth()->toDateString(),
+        ];
     }
 
     private function salesPeriod(Request $request): string
@@ -111,7 +142,7 @@ class HomeController extends Controller
     
     private function getTodayBookingsCount($today)
     {
-        return Booking::whereRaw('DATE(booking_date)="' . $today . '"')->count();
+        return Booking::whereBetween('booking_date', [$today.' 00:00:00', $today.' 23:59:59'])->count();
     }
     
     private function getTodayRevenue($today)
@@ -145,55 +176,49 @@ class HomeController extends Controller
     
     private function getBestService($thisMonth)
     {
-        $serviceCounts = Booking::with('details')
-            ->whereRaw('DATE_FORMAT(booking_date, "%Y-%m")="' . $thisMonth . '"')
-            ->get()
-            ->flatMap(function ($booking) {
-                return $booking->details->map(function ($detail) {
-                    return $detail->service_id;
-                });
-            })
-            ->countBy()
-            ->sortDesc();
-            
-        if ($serviceCounts->isNotEmpty()) {
-            $serviceId = $serviceCounts->keys()->first();
-            $count = $serviceCounts->first();
-            $service = Service::find($serviceId);
-            
+        [$start, $end] = $this->monthBounds($thisMonth);
+        $top = DB::table('bookings_details')
+            ->join('bookings', 'bookings.id', '=', 'bookings_details.booking_id')
+            ->whereNull('bookings.deleted_at')
+            ->whereBetween('bookings.booking_date', [$start.' 00:00:00', $end.' 23:59:59'])
+            ->selectRaw('bookings_details.service_id, COUNT(*) as total')
+            ->groupBy('bookings_details.service_id')
+            ->orderByDesc('total')
+            ->first();
+
+        if ($top && $top->service_id) {
+            $service = Service::find($top->service_id);
+
             return [
                 'name' => $service ? $service->name : 'Unknown',
-                'count' => $count
+                'count' => (int) $top->total,
             ];
         }
-        
+
         return ['name' => 'No Data', 'count' => 0];
     }
     
     private function getBestWorker($thisMonth)
     {
-        $workerCounts = Booking::with('details')
-            ->whereRaw('DATE_FORMAT(booking_date, "%Y-%m")="' . $thisMonth . '"')
-            ->get()
-            ->flatMap(function ($booking) {
-                return $booking->details->map(function ($detail) {
-                    return $detail->worker_id;
-                });
-            })
-            ->countBy()
-            ->sortDesc();
-            
-        if ($workerCounts->isNotEmpty()) {
-            $workerId = $workerCounts->keys()->first();
-            $count = $workerCounts->first();
-            $worker = Worker::find($workerId);
-            
+        [$start, $end] = $this->monthBounds($thisMonth);
+        $top = DB::table('bookings_details')
+            ->join('bookings', 'bookings.id', '=', 'bookings_details.booking_id')
+            ->whereNull('bookings.deleted_at')
+            ->whereBetween('bookings.booking_date', [$start.' 00:00:00', $end.' 23:59:59'])
+            ->selectRaw('bookings_details.worker_id, COUNT(*) as total')
+            ->groupBy('bookings_details.worker_id')
+            ->orderByDesc('total')
+            ->first();
+
+        if ($top && $top->worker_id) {
+            $worker = Worker::find($top->worker_id);
+
             return [
                 'name' => $worker ? $worker->name : 'Unknown',
-                'count' => $count
+                'count' => (int) $top->total,
             ];
         }
-        
+
         return ['name' => 'No Data', 'count' => 0];
     }
     
@@ -201,7 +226,8 @@ class HomeController extends Controller
 
     private function getBestCustomer($thisMonth)
     {
-        $bestCustomer = Booking::whereRaw('DATE_FORMAT(booking_date, "%Y-%m")="' . $thisMonth . '"')
+        [$start, $end] = $this->monthBounds($thisMonth);
+        $bestCustomer = Booking::whereBetween('booking_date', [$start.' 00:00:00', $end.' 23:59:59'])
             ->whereNotNull('user_id')
             ->selectRaw('user_id, COUNT(*) as booking_count')
             ->groupBy('user_id')
@@ -226,7 +252,7 @@ class HomeController extends Controller
         }
         
         // If no registered users, check for walk-in customers
-        $walkInCustomer = Booking::whereRaw('DATE_FORMAT(booking_date, "%Y-%m")="' . $thisMonth . '"')
+        $walkInCustomer = Booking::whereBetween('booking_date', [$start.' 00:00:00', $end.' 23:59:59'])
             ->whereNull('user_id')
             ->whereNotNull('full_name')
             ->selectRaw('full_name, COUNT(*) as booking_count')
@@ -246,24 +272,24 @@ class HomeController extends Controller
 
     private function getPopularServices($thisMonth)
     {
-        $serviceCounts = Booking::with('details')
-            ->whereRaw('DATE_FORMAT(booking_date, "%Y-%m")="' . $thisMonth . '"')
-            ->get()
-            ->flatMap(function ($booking) {
-                return $booking->details
-                    ->where('status', 'confirmed')
-                    ->pluck('service_id');
-            })
-            ->countBy()
-            ->sortDesc()
-            ->take(6);
+        [$start, $end] = $this->monthBounds($thisMonth);
+        $rows = DB::table('bookings_details')
+            ->join('bookings', 'bookings.id', '=', 'bookings_details.booking_id')
+            ->whereNull('bookings.deleted_at')
+            ->where('bookings_details.status', 'confirmed')
+            ->whereBetween('bookings.booking_date', [$start.' 00:00:00', $end.' 23:59:59'])
+            ->selectRaw('bookings_details.service_id, COUNT(*) as total')
+            ->groupBy('bookings_details.service_id')
+            ->orderByDesc('total')
+            ->limit(6)
+            ->get();
 
-        return $serviceCounts->map(function ($count, $serviceId) {
-            $service = Service::find($serviceId);
+        return $rows->map(function ($row) {
+            $service = Service::find($row->service_id);
 
             return [
                 'name' => $service ? ($service->name ?? 'Unknown') : 'Unknown',
-                'count' => $count,
+                'count' => (int) $row->total,
             ];
         })->values()->toArray();
     }
@@ -292,20 +318,16 @@ class HomeController extends Controller
         $startOfWeek = now()->startOfWeek()->format('Y-m-d');
         $endOfWeek = now()->endOfWeek()->format('Y-m-d');
 
-        $details = BookingDetail::whereHas('booking', function ($query) use ($startOfWeek, $endOfWeek) {
-            $query->whereBetween('booking_date', [$startOfWeek, $endOfWeek]);
-        })->where('status', 'confirmed')->get();
+        $totals = DB::table('bookings_details')
+            ->join('bookings', 'bookings.id', '=', 'bookings_details.booking_id')
+            ->whereNull('bookings.deleted_at')
+            ->where('bookings_details.status', 'confirmed')
+            ->whereBetween('bookings.booking_date', [$startOfWeek, $endOfWeek])
+            ->selectRaw("SUM(CASE WHEN bookings_details.booking_source = 'outside_booking' THEN bookings_details.price ELSE 0 END) as outside_total, SUM(CASE WHEN bookings_details.booking_source = 'outside_booking' THEN 0 ELSE bookings_details.price END) as inside_total")
+            ->first();
 
-        $inside = 0;
-        $outside = 0;
-
-        foreach ($details as $detail) {
-            if (($detail->booking_source ?? 'inside_booking') === 'outside_booking') {
-                $outside += $detail->price;
-            } else {
-                $inside += $detail->price;
-            }
-        }
+        $inside = (float) ($totals->inside_total ?? 0);
+        $outside = (float) ($totals->outside_total ?? 0);
 
         $all = $inside + $outside;
 
@@ -351,15 +373,14 @@ class HomeController extends Controller
         $rows = DB::table('bookings_details')
             ->join('bookings', 'bookings.id', '=', 'bookings_details.booking_id')
             ->whereNull('bookings.deleted_at')
-            ->whereRaw('DATE(bookings.booking_date) between ? and ?', [$start, $end])
-            ->orderBy('bookings.id')
-            ->orderBy('bookings_details.id')
-            ->get(['bookings.booking_date as day', 'bookings_details.price']);
+            ->whereBetween('bookings.booking_date', [$start.' 00:00:00', $end.' 23:59:59'])
+            ->selectRaw('DATE(bookings.booking_date) as day, SUM(bookings_details.price) as total')
+            ->groupBy(DB::raw('DATE(bookings.booking_date)'))
+            ->get();
 
         $totals = [];
         foreach ($rows as $row) {
-            $key = substr((string) $row->day, 0, 10);
-            $totals[$key] = ($totals[$key] ?? 0) + $row->price;
+            $totals[substr((string) $row->day, 0, 10)] = (float) $row->total;
         }
 
         return $totals;
@@ -371,19 +392,14 @@ class HomeController extends Controller
             ->join('buy_products', 'buy_products.id', '=', 'buy_products_details.buy_product_id')
             ->join('workers', 'workers.id', '=', 'buy_products.worker_id')
             ->whereNull('buy_products.deleted_at')
-            ->whereRaw('DATE(buy_products.created_at) between ? and ?', [$start, $end])
-            ->orderBy('buy_products.id')
-            ->orderBy('buy_products_details.id')
-            ->get(['buy_products.created_at as day', 'buy_products.discount', 'buy_products_details.price']);
+            ->whereBetween('buy_products.created_at', [$start.' 00:00:00', $end.' 23:59:59'])
+            ->selectRaw("DATE(buy_products.created_at) as day, SUM(CASE WHEN buy_products.discount IS NOT NULL AND buy_products.discount != '' AND buy_products.discount != 0 THEN buy_products_details.price - ((buy_products_details.price * buy_products.discount) / 100) ELSE buy_products_details.price END) as total")
+            ->groupBy(DB::raw('DATE(buy_products.created_at)'))
+            ->get();
 
         $totals = [];
         foreach ($rows as $row) {
-            $productPrice = $row->price;
-            if (!empty($row->discount)) {
-                $productPrice -= ($productPrice * $row->discount) / 100;
-            }
-            $key = substr((string) $row->day, 0, 10);
-            $totals[$key] = ($totals[$key] ?? 0) + $productPrice;
+            $totals[substr((string) $row->day, 0, 10)] = (float) $row->total;
         }
 
         return $totals;
@@ -393,14 +409,14 @@ class HomeController extends Controller
     {
         $rows = DB::table('users_wallets')
             ->whereNull('deleted_at')
-            ->whereRaw('DATE(created_at) between ? and ?', [$start, $end])
-            ->orderBy('id')
-            ->get(['created_at as day', 'invoiced_amount']);
+            ->whereBetween('created_at', [$start.' 00:00:00', $end.' 23:59:59'])
+            ->selectRaw('DATE(created_at) as day, SUM(invoiced_amount) as total')
+            ->groupBy(DB::raw('DATE(created_at)'))
+            ->get();
 
         $totals = [];
         foreach ($rows as $row) {
-            $key = substr((string) $row->day, 0, 10);
-            $totals[$key] = ($totals[$key] ?? 0) + $row->invoiced_amount;
+            $totals[substr((string) $row->day, 0, 10)] = (float) $row->total;
         }
 
         return $totals;
@@ -420,7 +436,8 @@ class HomeController extends Controller
         } elseif ($period === 'week') {
             $query->whereBetween('booking_date', [now()->startOfWeek(), now()->endOfWeek()]);
         } else {
-            $query->whereRaw('DATE_FORMAT(booking_date, "%Y-%m")="' . now()->format('Y-m') . '"');
+            [$monthStart, $monthEnd] = $this->monthBounds(now()->format('Y-m'));
+            $query->whereBetween('booking_date', [$monthStart.' 00:00:00', $monthEnd.' 23:59:59']);
         }
 
         $rows = [];
@@ -630,7 +647,7 @@ class HomeController extends Controller
     public function getBookingsDetails()
     {
         $today = now()->format('Y-m-d');
-        $bookings = Booking::whereRaw('DATE(booking_date)="' . $today . '"')
+        $bookings = Booking::whereBetween('booking_date', [$today.' 00:00:00', $today.' 23:59:59'])
             ->with(['details.service.translation', 'details.worker', 'user'])
             ->paginate(10);
         

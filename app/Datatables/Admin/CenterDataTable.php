@@ -19,7 +19,10 @@ class CenterDataTable extends DataTable
     {
         return (new EloquentDataTable($query))
             ->addColumn('primary_image', function ($row) {
-                $image = $row->getFirstMediaUrl('PrimaryImage') ?: asset('assets/img/avatars/1.png');
+                $media = $row->getFirstMedia('PrimaryImage');
+                $image = $media
+                    ? ($media->hasGeneratedConversion('preview-150') ? $media->getUrl('preview-150') : $media->getUrl())
+                    : asset('assets/img/avatars/1.png');
                 return '<img src="' . $image . '" width="50px" height="50px" class="rounded-circle shadow-sm">';
             })
             ->editColumn('action', function ($item) {
@@ -68,8 +71,8 @@ class CenterDataTable extends DataTable
             })
             ->editColumn('role', function ($row) {
                 $role = 'لا يوجد';
-                if ($row->roles()?->count()) {
-                    $role = $row->roles()?->first()?->name;
+                if ($row->relationLoaded('roles') ? $row->roles->isNotEmpty() : $row->roles()->count()) {
+                    $role = ($row->relationLoaded('roles') ? $row->roles->first() : $row->roles()->first())?->name;
                 }
                 return $role;
             })
@@ -95,7 +98,7 @@ class CenterDataTable extends DataTable
 
     public function query(Center $model): QueryBuilder
     {
-        return $model->query()->withTrashed()->with(['media'])->orderBy($this->plural . '.id', 'DESC');
+        return $model->query()->withTrashed()->with(['media', 'roles'])->orderBy($this->plural . '.id', 'DESC');
     }
 
     public function html(): HtmlBuilder
@@ -149,7 +152,10 @@ class CenterDataTable extends DataTable
             ->initComplete('function () {
              $(".dt-action-buttons").append("<a href=' . $addRoute . ' class=\"btn btn-primary btn-sm mx-1 mx-md-2 px-2 px-md-3 py-1 py-md-2\">' . __('general.add_new') . '<i class=\"ti ti-plus\"></i></a>");
             }')
-            ->parameters([]);
+            ->parameters([
+                'searchDelay' => 400,
+                'pageLength' => 25,
+            ]);
     }
 
     public function getDataTableLanguageUrl()

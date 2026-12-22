@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Traits\BumpsDashboardCache;
 use App\Traits\CreatedAtTrait;
 use App\Traits\UpdatedAtTrait;
 use Illuminate\Database\Eloquent\Model;
@@ -10,7 +11,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class UserWallet extends Model
 {
-    use CreatedAtTrait, UpdatedAtTrait, SoftDeletes;
+    use CreatedAtTrait, UpdatedAtTrait, SoftDeletes, BumpsDashboardCache;
 
     protected $table = 'users_wallets';
     protected $fillable = [

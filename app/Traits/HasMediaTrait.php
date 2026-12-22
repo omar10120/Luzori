@@ -3,6 +3,7 @@
 namespace App\Traits;
 
 use App\Models\Center;
+use App\Services\CenterLookup;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
@@ -65,12 +66,12 @@ trait HasMediaTrait
         $host = request()->getHost();
 
         if (in_array($host, ['127.0.0.1', 'localhost'], true)) {
-            return Center::where('domain', 'meenscare')->first()
-                ?? Center::where('database', config('database.connections.mysql.database'))->first();
+            return CenterLookup::byDomain('meenscare')
+                ?? CenterLookup::byDatabase(config('database.connections.mysql.database'));
         }
 
         if (session()->has('active_center_domain')) {
-            $center = Center::where('domain', session('active_center_domain'))->first();
+            $center = CenterLookup::byDomain(session('active_center_domain'));
             if ($center) {
                 return $center;
             }
@@ -79,12 +80,12 @@ trait HasMediaTrait
         $parts = explode('.', $host);
         $subdomain = count($parts) > 2 && $parts[0] !== 'www' ? $parts[0] : null;
         if ($subdomain && $subdomain !== 'dashboard') {
-            $center = Center::where('domain', $subdomain)->first();
+            $center = CenterLookup::byDomain($subdomain);
             if ($center) {
                 return $center;
             }
         }
 
-        return Center::where('database', config('database.connections.mysql.database'))->first();
+        return CenterLookup::byDatabase(config('database.connections.mysql.database'));
     }
 }

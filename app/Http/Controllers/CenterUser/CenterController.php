@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Center;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use App\Services\CenterLookup;
 use App\Services\NotifiesCenter; 
 
 class CenterController extends Controller
@@ -17,19 +18,19 @@ class CenterController extends Controller
         $host = request()->getHost();
 
         if (in_array($host, ['127.0.0.1', 'localhost'], true)) {
-            return Center::where('domain', 'meenscare')->first();
+            return CenterLookup::byDomain('meenscare');
         }
 
         $domain = session('active_center_domain');
 
         if ($domain) {
-            return Center::where('domain', $domain)->first();
+            return CenterLookup::byDomain($domain);
         }
 
         $parts     = explode('.', $host);
         $subdomain = count($parts) > 2 && $parts[0] !== 'www' ? $parts[0] : null;
 
-        return $subdomain ? Center::where('domain', $subdomain)->first() : null;
+        return $subdomain ? CenterLookup::byDomain($subdomain) : null;
     }
 
     public function index()

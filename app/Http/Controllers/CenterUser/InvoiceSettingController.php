@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\InvoiceSettingRequest;
 use App\Services\InvoiceSettingsService;
 use App\Models\Center;
+use App\Services\CenterLookup;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
@@ -127,6 +128,6 @@ BAT;
             $domain = 'center';
         }
 
-        return $domain ? Center::where('domain', $domain)->first() : null;
+        return $domain ? CenterLookup::byDomain($domain) : null;
     }
 }

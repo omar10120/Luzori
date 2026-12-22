@@ -8,6 +8,7 @@ use App\Models\Center;
 use App\Models\CenterUser;
 use App\Models\DeviceSession;
 use App\Models\TrustedDevice;
+use App\Services\CenterLookup;
 use App\Services\TrustedDeviceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
@@ -162,12 +163,12 @@ class TrustedDeviceController extends Controller
     {
         $domain = session('active_center_domain');
         if ($domain) {
-            return Center::where('domain', $domain)->first();
+            return CenterLookup::byDomain($domain);
         }
 
         $dbName = Config::get('database.connections.mysql.database');
 
-        return Center::where('database', $dbName)->first();
+        return CenterLookup::byDatabase($dbName);
     }
 
     private function userNames(array $ids): array

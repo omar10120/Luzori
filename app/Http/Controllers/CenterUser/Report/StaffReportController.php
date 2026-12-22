@@ -73,19 +73,6 @@ class StaffReportController extends Controller
         $vacationsWorkerDays = Vacation::get()->toArray();
         $vacationsWorkerIds = [];
 
-        $temp_report = Booking::whereBetween('booking_date', [$selected_date_from, $selected_date_to])
-            ->whereHas('details', function ($query) {
-                $query->where('status', 'confirmed');
-            })
-            ->with(['details' => function ($query) {
-                $query->where('status', 'confirmed');
-            }]);
-
-        if ($branch_id_filter) {
-            $temp_report->where('branch_id', $branch_id_filter);
-        }
-        $report = $temp_report->get();
-
         $temp_users = Worker::query();
         if ($branch_id_filter) {
             $temp_users->where('branch_id', $branch_id_filter);
@@ -152,20 +139,27 @@ class StaffReportController extends Controller
         }
 
         if (isset($result['price']) && isset($result['tips'])) {
-            if (!$report->isEmpty()) {
-                foreach ($report as $value) {
-                    $booking_date_str = $value->booking_date->format('Y-m-d');
-                    if (isset($result['price'][$booking_date_str]) && isset($result['tips'][$booking_date_str])) {
-                        if (!$value->details->isEmpty()) {
-                            foreach ($value->details as $detail) {
-                                if (!isset($result['price'][$booking_date_str][$detail->worker_id]) && !isset($result['tips'][$booking_date_str][$detail->worker_id])) {
-                                    continue;
-                                }
-                                $result['price'][$booking_date_str][$detail->worker_id] += $detail->price;
-                            }
-                        }
-                    }
+            $priceQuery = DB::table('bookings_details')
+                ->join('bookings', 'bookings.id', '=', 'bookings_details.booking_id')
+                ->whereNull('bookings.deleted_at')
+                ->where('bookings_details.status', 'confirmed')
+                ->whereBetween('bookings.booking_date', [$selected_date_from, $selected_date_to]);
+
+            if ($branch_id_filter) {
+                $priceQuery->where('bookings.branch_id', $branch_id_filter);
+            }
+
+            $priceRows = $priceQuery
+                ->selectRaw('DATE(bookings.booking_date) as booking_day, bookings_details.worker_id, SUM(bookings_details.price) as total')
+                ->groupBy(DB::raw('DATE(bookings.booking_date)'), 'bookings_details.worker_id')
+                ->get();
+
+            foreach ($priceRows as $row) {
+                $booking_date_str = substr((string) $row->booking_day, 0, 10);
+                if (!isset($result['price'][$booking_date_str][$row->worker_id])) {
+                    continue;
                 }
+                $result['price'][$booking_date_str][$row->worker_id] += (float) $row->total;
             }
 
             $temp_sales_tips = Sale::query()
@@ -177,12 +171,17 @@ class StaffReportController extends Controller
                 $temp_sales_tips->where('branch_id', $branch_id_filter);
             }
 
-            foreach ($temp_sales_tips->get(['worker_id', 'tip', 'created_at']) as $sale) {
-                $sale_date_str = Carbon::parse($sale->created_at)->format('Y-m-d');
+            $tipRows = $temp_sales_tips
+                ->selectRaw('DATE(created_at) as sale_day, worker_id, SUM(tip) as total')
+                ->groupBy(DB::raw('DATE(created_at)'), 'worker_id')
+                ->get();
+
+            foreach ($tipRows as $sale) {
+                $sale_date_str = substr((string) $sale->sale_day, 0, 10);
                 if (!isset($result['tips'][$sale_date_str][$sale->worker_id])) {
                     continue;
                 }
-                $result['tips'][$sale_date_str][$sale->worker_id] += (float) $sale->tip;
+                $result['tips'][$sale_date_str][$sale->worker_id] += (float) $sale->total;
             }
         }
 

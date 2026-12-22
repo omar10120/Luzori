@@ -9,6 +9,8 @@ use App\Models\CenterUser;
 use App\Models\Center;
 use App\Models\Info;
 use App\Models\Invoice_Settings;
+use App\Services\CenterLookup;
+use App\Services\TenantDatabase;
 use App\Services\TrustedDeviceService;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
@@ -70,18 +72,16 @@ class LoginController extends Controller
 
                         $center = null;
                         if ($isBaseOrDashboard && isset($userData['center_domain'])) {
-                            $center = Center::where('domain', $userData['center_domain'])->first();
+                            $center = CenterLookup::byDomain($userData['center_domain']);
                             if ($center) {
                                 if ($center->expire_date && now()->gt($center->expire_date)) {
                                     return view('CenterUser.login')->with('error', 'Expired center subscription');
                                 }
-                                Config::set('database.connections.mysql.database', $center->database);
-                                DB::purge('mysql');
-                                DB::reconnect('mysql');
+                                $this->switchTenantDatabase($center->database);
                             }
                         } else {
                             $dbName = Config::get('database.connections.mysql.database');
-                            $center = Center::where('database', $dbName)->first();
+                            $center = CenterLookup::byDatabase($dbName);
                         }
 
                         $centerUser = CenterUser::withTrashed()
@@ -135,7 +135,7 @@ class LoginController extends Controller
         $isBaseOrDashboard = (count($parts) <= 2 || (count($parts) === 3 && $parts[0] === 'www') || in_array('dashboard', $parts));
 
         if ($isBaseOrDashboard) {
-            $centers = Center::all();
+            $centers = $this->orderedLoginCenters($request);
             $originalDatabase = Config::get('database.connections.mysql.database');
 
             foreach ($centers as $center) {
@@ -184,6 +184,7 @@ class LoginController extends Controller
                         }
 
                         $protocol = request()->secure() ? 'https://' : 'http://';
+                        Cookie::queue(cookie('luzori_last_center', $center->domain, 60 * 24 * 30));
 
                         return MyHelper::responseJSON('تم تسجيل الدخول بنجاح', 200, [
                             'redirect_url' => "{$protocol}{$redirectDomain}/center_user/login?auth=" . urlencode($encryptedData),
@@ -204,13 +205,14 @@ class LoginController extends Controller
             ->first();
 
         $dbName = Config::get('database.connections.mysql.database');
-        $center = Center::where('database', $dbName)->first();
+        $center = CenterLookup::byDatabase($dbName);
 
         if ($centerUser && Hash::check($request->password, $centerUser->password) && $center) {
             if ($center->expire_date && now()->gt($center->expire_date)) {
                 return MyHelper::responseJSON('انتهت فترة صلاحية هذا المركز. يرجى التواصل مع الدعم الفني.', 400);
             }
             session(['active_center_domain' => $center->domain]);
+            Cookie::queue(cookie('luzori_last_center', $center->domain, 60 * 24 * 30));
 
             if ($this->isTrustedDevicesEnabled($center)) {
                 $geo = $this->devices->resolveGeo($request);
@@ -552,31 +554,21 @@ class LoginController extends Controller
 
     private function switchTenantDatabase(?string $database): bool
     {
-        if (!is_string($database) || $database === '') {
-            return false;
+        return TenantDatabase::switch($database);
+    }
+
+    private function orderedLoginCenters(Request $request)
+    {
+        $centers = CenterLookup::loginList();
+        $preferred = $request->cookie('luzori_last_center');
+
+        if (!is_string($preferred) || $preferred === '') {
+            return $centers;
         }
 
-        Config::set('database.connections.mysql.database', $database);
-
-        if (!preg_match('/^[A-Za-z0-9_-]+$/', $database)) {
-            DB::purge('mysql');
-            DB::reconnect('mysql');
-
-            return true;
-        }
-        $connection = DB::connection('mysql');
-
-        try {
-            $connection->getPdo()->exec('USE `'.$database.'`');
-        } catch (\Throwable $e) {
-            DB::purge('mysql');
-            $connection = DB::connection('mysql');
-            $connection->reconnect();
-        }
-
-        $connection->setDatabaseName($database);
-
-        return true;
+        return $centers->sortByDesc(function ($center) use ($preferred) {
+            return $center->domain === $preferred ? 1 : 0;
+        })->values();
     }
 
     private function sendVerificationCode(string $userEmail, string $code): void

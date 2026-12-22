@@ -12,6 +12,7 @@ use App\Http\Resources\BranchDetailsResource;
 use App\Http\Resources\PaginateDateResource;
 use App\Models\Center;
 use App\Services\AppNotificationService;
+use App\Services\CenterLookup;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
@@ -73,7 +74,7 @@ class BranchController extends Controller
         $item = $this->crudService->updateOrCreate($this->model, $newRequest, true);
         if ($item) {
             try {
-                $center = Center::where('database', config('database.connections.mysql.database'))->first();
+                $center = CenterLookup::byDatabase(config('database.connections.mysql.database'));
                 if ($center) {
                     app(AppNotificationService::class)->notifyNewBranch($center, $item);
                 }

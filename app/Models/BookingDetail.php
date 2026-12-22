@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Traits\BumpsDashboardCache;
 use App\Traits\CreatedAtTrait;
 use App\Traits\UpdatedAtTrait;
 use Illuminate\Database\Eloquent\Model;
@@ -9,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class BookingDetail extends Model
 {
-    use CreatedAtTrait, UpdatedAtTrait;
+    use CreatedAtTrait, UpdatedAtTrait, BumpsDashboardCache;
 
     protected $table = 'bookings_details';
     protected $fillable = [
