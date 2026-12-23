@@ -41,7 +41,7 @@ class WithdrawalRequestDataTable extends DataTable
     public function query(CenterWithdrawalRequest $model): QueryBuilder
     {
         $currentDb = config('database.connections.mysql.database');
-        $center = \App\Models\Center::where('database', $currentDb)->first();
+        $center = \App\Services\CenterLookup::byDatabase($currentDb);
 
         if ($center) {
             return $model->newQuery()->where('center_id', $center->id)->orderBy('id', 'desc');

@@ -24,9 +24,9 @@ trait NotifiesCenter
             if ($center) return $center;
         }
     
-        $center = Center::where('database', config('database.connections.mysql.database'))->first();
+        $center = \App\Services\CenterLookup::byDatabase(config('database.connections.mysql.database'));
         if (!$center && session()->has('active_center_domain')) {
-            $center = Center::where('domain', session('active_center_domain'))->first();
+            $center = \App\Services\CenterLookup::byDomain(session('active_center_domain'));
         }
         return $center;
     }

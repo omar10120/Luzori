@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Log;
 
 
 use App\Models\Center;
+use App\Services\CenterLookup;
 class CenterUserService
 {
     use NotifiesCenter; 
@@ -305,7 +306,7 @@ class CenterUserService
             // Primary: what the trait uses (works when mysql is on the tenant DB).
             // Fallback: find it explicitly by the current tenant DB name — this
             // bypasses any config drift in `database.connections.mysql.database`.
-            $center = Center::where('database', config('database.connections.mysql.database'))->first();
+            $center = CenterLookup::byDatabase(config('database.connections.mysql.database'));
             if (!$center) {
                 Log::warning('notifyCenterUserEdited: primary center lookup failed', [
                     'db' => config('database.connections.mysql.database'),

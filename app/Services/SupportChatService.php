@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Admin;
 use App\Models\Center;
+use App\Services\CenterLookup;
 use App\Models\CenterUser;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
@@ -341,9 +342,9 @@ class SupportChatService
     {
         $currentDb = Config::get('database.connections.mysql.database');
 
-        return Center::where('database', $currentDb)->first()
+        return CenterLookup::byDatabase($currentDb)
             ?? (session('active_center_domain')
-                ? Center::where('domain', session('active_center_domain'))->first()
+                ? CenterLookup::byDomain(session('active_center_domain'))
                 : null);
     }
 }

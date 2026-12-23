@@ -82,6 +82,22 @@ class Center extends Authenticatable implements HasMedia
         
     ];
 
+    protected static function booted(): void
+    {
+        $forget = function (Center $center) {
+            \App\Services\CenterLookup::forgetCenter(
+                $center,
+                $center->getOriginal('domain'),
+                $center->getOriginal('database')
+            );
+        };
+
+        static::saved($forget);
+        static::deleted($forget);
+        static::restored($forget);
+        static::forceDeleted($forget);
+    }
+
     /**
      * Increment center wallet balance
      */

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\CenterUser;
 
 use App\Http\Controllers\Controller;
 use App\Models\Center;
+use App\Services\CenterLookup;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -94,19 +95,19 @@ class PaymentController extends Controller
         $host = request()->getHost();
 
         if (in_array($host, ['127.0.0.1', 'localhost'], true)) {
-            return Center::where('domain', 'meenscare')->first();
+            return CenterLookup::byDomain('meenscare');
         }
 
         $domain = session('active_center_domain');
 
         if ($domain) {
-            return Center::where('domain', $domain)->first();
+            return CenterLookup::byDomain($domain);
         }
 
         $parts     = explode('.', $host);
         $subdomain = count($parts) > 2 && $parts[0] !== 'www' ? $parts[0] : null;
 
-        return $subdomain ? Center::where('domain', $subdomain)->first() : null;
+        return $subdomain ? CenterLookup::byDomain($subdomain) : null;
     }
 
     /**
@@ -329,7 +330,7 @@ class PaymentController extends Controller
             }
 
             // Center model always queries the 'central' connection
-            $center = Center::where('domain', $centerDomain)->first();
+            $center = CenterLookup::byDomain($centerDomain);
             if (!$center) {
                 return response()->json(['success' => false, 'message' => 'Center not found.'], 404);
             }

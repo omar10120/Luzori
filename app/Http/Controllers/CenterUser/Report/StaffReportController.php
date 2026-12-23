@@ -9,13 +9,10 @@ use App\Models\Branch;
 use App\Models\Vacation;
 use App\Models\Worker;
 use App\Models\Sale;
-use App\Models\SaleTip;
-use App\Models\ReportSetting;
 use Illuminate\Support\Facades\DB;
 use niklasravnsborg\LaravelPdf\Facades\Pdf;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
-
 
 class StaffReportController extends Controller
 {
@@ -75,19 +72,6 @@ class StaffReportController extends Controller
 
         $vacationsWorkerDays = Vacation::get()->toArray();
         $vacationsWorkerIds = [];
-
-        $temp_report = Booking::whereBetween('booking_date', [$selected_date_from, $selected_date_to])
-            ->whereHas('details', function ($query) {
-                $query->where('status', 'confirmed');
-            })
-            ->with(['details' => function ($query) {
-                $query->where('status', 'confirmed');
-            }]);
-
-        if ($branch_id_filter) {
-            $temp_report->where('branch_id', $branch_id_filter);
-        }
-        $report = $temp_report->get();
 
         $temp_users = Worker::query();
         if ($branch_id_filter) {
@@ -155,80 +139,49 @@ class StaffReportController extends Controller
         }
 
         if (isset($result['price']) && isset($result['tips'])) {
-            if (!$report->isEmpty()) {
-                foreach ($report as $value) {
-                    $booking_date_str = $value->booking_date->format('Y-m-d');
-                    if (isset($result['price'][$booking_date_str]) && isset($result['tips'][$booking_date_str])) {
-                        if (!$value->details->isEmpty()) {
-                            foreach ($value->details as $detail) {
-                                if (!isset($result['price'][$booking_date_str][$detail->worker_id]) && !isset($result['tips'][$booking_date_str][$detail->worker_id])) {
-                                    continue;
-                                }
-                                $result['price'][$booking_date_str][$detail->worker_id] += $detail->price;
-                            }
-                        }
-                    }
-                }
-            }
-
-            /*
-            |--------------------------------------------------------------------------
-            | NEW (post-patch): tips come from sale_tips
-            |--------------------------------------------------------------------------
-            | One row per worker. Bucket by the SALE's creation date (same as the
-            | old logic used sales.created_at), so tip history lines up with the
-            | day the sale was rung up.
-            */
-            $temp_sale_tips_new = SaleTip::query()
-            ->join('sales', 'sales.id', '=', 'sale_tips.sale_id')
-            ->whereNull('sales.deleted_at')          // ✅ ignore deleted sales
-            ->whereBetween('sales.created_at', [$date_from->copy()->startOfDay(), $date_to->copy()->endOfDay()])
-            ->where('sale_tips.tip', '>', 0);
+            $priceQuery = DB::table('bookings_details')
+                ->join('bookings', 'bookings.id', '=', 'bookings_details.booking_id')
+                ->whereNull('bookings.deleted_at')
+                ->where('bookings_details.status', 'confirmed')
+                ->whereBetween('bookings.booking_date', [$selected_date_from, $selected_date_to]);
 
             if ($branch_id_filter) {
-                $temp_sale_tips_new->where('sales.branch_id', $branch_id_filter);
+                $priceQuery->where('bookings.branch_id', $branch_id_filter);
             }
 
-            foreach ($temp_sale_tips_new->get([
-                'sale_tips.worker_id',
-                'sale_tips.tip',
-                'sales.created_at as sale_created_at',
-            ]) as $saleTip) {
-                $sale_date_str = Carbon::parse($saleTip->sale_created_at)->format('Y-m-d');
-                if (!isset($result['tips'][$sale_date_str][$saleTip->worker_id])) {
+            $priceRows = $priceQuery
+                ->selectRaw('DATE(bookings.booking_date) as booking_day, bookings_details.worker_id, SUM(bookings_details.price) as total')
+                ->groupBy(DB::raw('DATE(bookings.booking_date)'), 'bookings_details.worker_id')
+                ->get();
+
+            foreach ($priceRows as $row) {
+                $booking_date_str = substr((string) $row->booking_day, 0, 10);
+                if (!isset($result['price'][$booking_date_str][$row->worker_id])) {
                     continue;
                 }
-                $result['tips'][$sale_date_str][$saleTip->worker_id] += (float) $saleTip->tip;
+                $result['price'][$booking_date_str][$row->worker_id] += (float) $row->total;
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | LEGACY (pre-patch): tips still stored on sales.worker_id + sales.tip
-            |--------------------------------------------------------------------------
-            | Kept so historical records that predate the sale_tips table still
-            | appear in the report. whereNotExists prevents double-counting on any
-            | sale that has BOTH a legacy sales.worker_id AND sale_tips rows.
-            */
-            $temp_sales_tips_legacy = Sale::query()
+            $temp_sales_tips = Sale::query()
                 ->whereBetween('created_at', [$date_from->copy()->startOfDay(), $date_to->copy()->endOfDay()])
                 ->whereNotNull('worker_id')
-                ->where('tip', '>', 0)
-                ->whereNotExists(function ($q) {
-                    $q->select(DB::raw(1))
-                        ->from('sale_tips')
-                        ->whereColumn('sale_tips.sale_id', 'sales.id');
-                });
+                ->where('tip', '>', 0);
 
             if ($branch_id_filter) {
-                $temp_sales_tips_legacy->where('branch_id', $branch_id_filter);
+                $temp_sales_tips->where('branch_id', $branch_id_filter);
             }
 
-            foreach ($temp_sales_tips_legacy->get(['worker_id', 'tip', 'created_at']) as $sale) {
-                $sale_date_str = Carbon::parse($sale->created_at)->format('Y-m-d');
+            $tipRows = $temp_sales_tips
+                ->selectRaw('DATE(created_at) as sale_day, worker_id, SUM(tip) as total')
+                ->groupBy(DB::raw('DATE(created_at)'), 'worker_id')
+                ->get();
+
+            foreach ($tipRows as $sale) {
+                $sale_date_str = substr((string) $sale->sale_day, 0, 10);
                 if (!isset($result['tips'][$sale_date_str][$sale->worker_id])) {
                     continue;
                 }
-                $result['tips'][$sale_date_str][$sale->worker_id] += (float) $sale->tip;
+                $result['tips'][$sale_date_str][$sale->worker_id] += (float) $sale->total;
             }
         }
 
@@ -244,7 +197,7 @@ class StaffReportController extends Controller
                 }
             }
         }
-        $reportSettings = ReportSetting::firstOrCreate([]);
+
         $template = (string) view('CenterUser.SubViews.Report.template.staff_report', compact(
             'result',
             'firstusers',
@@ -259,29 +212,26 @@ class StaffReportController extends Controller
             'restusers_last_total',
             'restusers_last_total_price',
             'restusers_last_total_tips',
-            'vacationsWorkerIds',
-            'reportSettings' 
+            'vacationsWorkerIds'
         ));
 
         if (isset($request->is_pdf)) {
             $options = [
+                'format' => 'A4',
                 'orientation' => 'landscape',
-                'format' => 'A3', // or use [420, 297] for custom mm size
-                'margin_top' => 5,
-                'margin_bottom' => 5,
-                'margin_left' => 5,
-                'margin_right' => 5,
-                'dpi' => 120,
-                'default_font' => 'Poppins', // or your preferred font
-                'isHtml5ParserEnabled' => true,
-                'isPhpEnabled' => true,
-                'isRemoteEnabled' => true,
-                'tempDir' => storage_path('app/pdf-temp'),
+                'margin_top' => 1,
+                'margin_bottom' => 1,
+                'margin_left' => 1,
+                'margin_right' => 1,
             ];
-                // $pdf = Pdf::loadHTML($template)->setPaper('a3', 'landscape')->setOptions($options);
-                $pdf = Pdf::loadHTML($template, [], $options);
 
-             return $pdf->stream('staff_report.pdf');
+                $pdf = Pdf::loadview('CenterUser.SubViews.Report.pdf.staff_report', compact(
+                    'template',
+                    'selected_date_from',
+                    'selected_date_to'
+                ), [], $options);
+
+            return $pdf->stream('staff_report.pdf');
         }
 
         return view('CenterUser.SubViews.Report.staff_report', compact(

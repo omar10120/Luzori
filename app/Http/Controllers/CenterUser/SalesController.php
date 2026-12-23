@@ -20,6 +20,7 @@ use App\Services\InvoiceSettingsService;
 use App\Services\SalesService;
 use App\Services\AppNotificationService;
 use App\Services\SaleOtpService;
+use App\Services\CenterLookup;
 use App\Services\CustomerSearchService;
 use App\Models\PaymentMethod;
 use App\Traits\CategoryTreeTrait;
@@ -232,7 +233,7 @@ class SalesController extends Controller
         }
 
         $product = Product::with('translation')->findOrFail($validated['product_id']);
-        $center = Center::where('database', config('database.connections.mysql.database'))->first()
+        $center = CenterLookup::byDatabase(config('database.connections.mysql.database'))
             ?? $this->resolveActiveCenter();
 
         if (!$center) {
