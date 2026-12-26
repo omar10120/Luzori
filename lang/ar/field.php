@@ -691,5 +691,6 @@ return [
     'suggested_duration'             => 'المدة المقترحة',
     'minutes'                        => 'دقيقة',
     'from_calendar'                  => 'من التقويم',
+    'only_super_admin_can_change'    => 'لا يمكن تغيير ذلك إلا من قبل المشرف الرئيسي',
 
 ];

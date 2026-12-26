@@ -700,5 +700,6 @@ return [
     'suggested_duration'             => 'Suggested duration',
     'minutes'                        => 'minutes',
     'from_calendar'                  => 'From calendar',
+    'only_super_admin_can_change'    => 'only super admin can change'
 
 ];

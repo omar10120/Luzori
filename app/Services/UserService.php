@@ -13,11 +13,13 @@ class UserService
     {
         DB::beginTransaction();
 
-        // Normalize is_default to a real boolean
-        $isDefault = !empty($request['is_default']);
+        $isSuperAdmin = ((int) get_user_role() === 1);
+
+        // ✅ Only Super Admin may set is_default on create.
+        //    Non-super-admins always get is_default = 0.
+        $isDefault = $isSuperAdmin && !empty($request['is_default']);
         $request['is_default'] = $isDefault;
 
-        // If this user is being created as default, unset everyone else first
         if ($isDefault) {
             $this->resetOtherDefaults(null);
         }
@@ -56,14 +58,20 @@ class UserService
         DB::beginTransaction();
 
         $user = User::withTrashed()->find($request['id']);
+        $isSuperAdmin = ((int) get_user_role() === 1);
 
-        // Normalize is_default to a real boolean
-        $isDefault = !empty($request['is_default']);
-        $request['is_default'] = $isDefault;
+        if ($isSuperAdmin) {
+            // Super Admin may change is_default.
+            $isDefault = !empty($request['is_default']);
+            $request['is_default'] = $isDefault;
 
-        // If this user is now default, unset everyone else (except this user)
-        if ($isDefault) {
-            $this->resetOtherDefaults($user->id);
+            if ($isDefault) {
+                $this->resetOtherDefaults($user->id);
+            }
+        } else {
+            // ✅ Non-super-admin must NOT change is_default — drop it from the
+            //    update payload so the existing DB value stays intact.
+            unset($request['is_default']);
         }
 
         if (isset($request['image'])) {
@@ -76,6 +84,27 @@ class UserService
         return $user;
     }
 
+    /**
+     * Set is_default = 0 for every user except (optionally) the given id.
+     * Guarded: only Super Admin may call this — defense in depth.
+     */
+    private function resetOtherDefaults(?int $exceptId = null): void
+    {
+        if ((int) get_user_role() !== 1) {
+            return;
+        }
+
+        $query = User::query()->where('is_default', true);
+
+        if (!is_null($exceptId)) {
+            $query->where('id', '!=', $exceptId);
+        }
+
+        $query->update(['is_default' => false]);
+    }
+
+ 
+
     public function delete($id)
     {
         $user = User::withTrashed()->find($id);
@@ -85,17 +114,4 @@ class UserService
         return $user;
     }
 
-    /**
-     * Set is_default = 0 for every user except (optionally) the given id.
-     */
-    private function resetOtherDefaults(?int $exceptId = null): void
-    {
-        $query = User::query()->where('is_default', true);
-
-        if (!is_null($exceptId)) {
-            $query->where('id', '!=', $exceptId);
-        }
-
-        $query->update(['is_default' => false]);
-    }
 }

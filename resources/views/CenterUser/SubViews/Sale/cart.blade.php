@@ -1498,12 +1498,14 @@
                                 <input type="number" maxlength="7" id="edit_customer_phone" class="form-control" name="phone" required />
                                 <div class="invalid-feedback"></div>
                             </div>
-                            <div class="col-md-12 mb-3">
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" id="edit_customer_is_default" name="is_default" value="1" checked />
-                                    <label class="form-check-label" for="edit_customer_is_default">{{ __('field.is_default') }}</label>
+                            @if ((int) get_user_role() === 1)
+                                <div class="col-md-12 mb-3">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="edit_customer_is_default" name="is_default" value="1" checked />
+                                        <label class="form-check-label" for="edit_customer_is_default">{{ __('field.is_default') }}</label>
+                                    </div>
                                 </div>
-                            </div>
+                            @endif
                         </div>
                         <div class="mb-3">
                             <label for="edit_customer_image" class="form-label">
