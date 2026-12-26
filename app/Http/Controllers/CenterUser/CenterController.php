@@ -18,7 +18,7 @@ class CenterController extends Controller
         $host = request()->getHost();
 
         if (in_array($host, ['127.0.0.1', 'localhost'], true)) {
-            return CenterLookup::byDomain('meenscare');
+            return CenterLookup::byDomain('center');
         }
 
         $domain = session('active_center_domain');

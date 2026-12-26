@@ -8,4 +8,5 @@ enum SettingEnum: string
     case language = "language";
     case tips = "tips";
     case invoice_info = "invoice_info";
+    case business_type = "business_type";
 }

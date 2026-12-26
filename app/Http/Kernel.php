@@ -91,6 +91,7 @@ class Kernel extends HttpKernel
         'auth_center_user' => \App\Http\Middleware\CenterUserMiddleware::class,
         'trusted_device' => \App\Http\Middleware\CheckTrustedDevice::class,
         'auth.basic' => \Illuminate\Auth\Middleware\AuthenticateWithBasicAuth::class,
+        'business_feature' => \App\Http\Middleware\EnsureBusinessFeature::class,
         'auth.session' => \Illuminate\Session\Middleware\AuthenticateSession::class,
         'cache.headers' => \Illuminate\Http\Middleware\SetCacheHeaders::class,
         'can' => \Illuminate\Auth\Middleware\Authorize::class,

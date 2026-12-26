@@ -13,7 +13,9 @@ use App\Models\FavoriteCenter;
 use App\Models\CenterReview;
 use App\Services\PageService;
 use App\Models\product;
-use App\Services\AppNotificationService;   
+use App\Services\AppNotificationService;
+use App\Enums\SettingEnum;
+use App\Models\Setting;
 use Exception;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Config;
@@ -990,7 +992,8 @@ class CenterService
     public function add($request)
     {
         try {
-            $request['database']    = $request['domain'];
+            $request['database'] = $request['domain'];
+            $request['business_type'] = $request['business_type'] ?? 'salon';
             $request['expire_date'] = now()->addDays(15);
             $center = Center::create($request);
 
@@ -1126,6 +1129,11 @@ class CenterService
                 }
             }
 
+            Setting::updateOrCreate(
+                ['key' => SettingEnum::business_type->value],
+                ['value' => $center->business_type ?? 'salon']
+            );
+
             $this->seedDefaultBranchTranslations($center);
 
             $userData = $center->only(['name', 'email', 'country_code', 'phone', 'currency']);
@@ -1246,6 +1254,7 @@ class CenterService
             if ($center->status == 'approve' && !$center->is_setup) {
                 $this->setupCenterDatabase($center);
             }
+            $this->syncTenantBusinessType($center);
             $this->syncTenantCenterUser($center, $oldEmail, $request);
         } catch (Exception $e) {
             \Log::error('Center DB setup failed after update', [
@@ -1265,6 +1274,25 @@ class CenterService
 
 
    
+
+    private function syncTenantBusinessType(Center $center): void
+    {
+        if (!$center->database) {
+            return;
+        }
+
+        $originalDb = Config::get('database.connections.mysql.database');
+
+        try {
+            TenantDatabase::switch($center->database);
+            Setting::updateOrCreate(
+                ['key' => SettingEnum::business_type->value],
+                ['value' => $center->business_type ?? 'salon']
+            );
+        } finally {
+            TenantDatabase::switch($originalDb);
+        }
+    }
 
     private function seedDefaultBranchTranslations(Center $center): void
     {

@@ -24,6 +24,7 @@ class CenterResource extends JsonResource
         $res['id']     = $this->id;
         $res['name']   = $this->name;
         $res['domain'] = $this->domain;
+        $res['business_type'] = $this->business_type ?: 'salon';
         $res['status'] = $this->status;
         $res['rate']   = $this->rate;
 

@@ -30,6 +30,7 @@ class Center extends Authenticatable implements HasMedia
         'name',
         'domain',
         'database',
+        'business_type',
         'email',
         'country_code',
         'phone',
@@ -66,6 +67,7 @@ class Center extends Authenticatable implements HasMedia
     protected $hidden = ['password'];
 
     protected $casts = [
+        'business_type' => 'string',
         'wallet'        => 'decimal:2',
         'admin_discount' => 'decimal:2',
         'is_setup'      => 'boolean',

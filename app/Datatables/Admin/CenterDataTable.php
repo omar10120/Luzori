@@ -6,7 +6,6 @@ use App\Models\Center;
 use Illuminate\Database\Eloquent\Builder as QueryBuilder;
 use Yajra\DataTables\EloquentDataTable;
 use Yajra\DataTables\Html\Builder as HtmlBuilder;
-use Yajra\DataTables\Html\Button;
 use Yajra\DataTables\Html\Column;
 use Yajra\DataTables\Services\DataTable;
 
@@ -173,6 +172,7 @@ class CenterDataTable extends DataTable
             Column::computed('primary_image')->title(__('field.image'))->addClass('all'),
             Column::make('name')->title(__('field.name'))->addClass('all'),
             Column::make('domain')->title(__('field.domain'))->addClass('all'),
+            Column::make('business_type')->title(__('field.business_type'))->visible(true),
             Column::make('email')->title(__('field.email'))->addClass('all'),
             Column::make('phone')->title(__('field.phone'))->addClass('all'),
             Column::computed('approval_status')->title(__('field.status'))->addClass('all'),

@@ -73,6 +73,11 @@
     },
     {
       "name": "services_management",
+      "features": [
+        "appointments",
+        "services",
+        "workers"
+      ],
       "slug": [
         "weeksdays",
         "shifts",
@@ -578,6 +583,9 @@
         {
           "url": "center_user/reports/staff-report",
           "name": "staff_report",
+          "features": [
+            "appointments"
+          ],
           "slug": [
             "staff-report"
           ],
@@ -589,6 +597,9 @@
         {
           "url": "center_user/reports/commission-report",
           "name": "commission_report",
+          "features": [
+            "appointments"
+          ],
           "slug": [
             "commission-report"
           ],
@@ -600,6 +611,9 @@
         {
           "url": "center_user/reports/tips-report",
           "name": "tips_report",
+          "features": [
+            "appointments"
+          ],
           "slug": [
             "tips-report"
           ],
@@ -666,6 +680,9 @@
         {
           "url": "center_user/reports/bookings-calendar",
           "name": "bookings_calendar",
+          "features": [
+            "appointments"
+          ],
           "slug": [
             "bookings-calendar"
           ],

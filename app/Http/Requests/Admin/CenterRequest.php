@@ -42,6 +42,7 @@ class CenterRequest extends FormRequest
                 'id' => 'required|exists:centers,id',
                 'name' => 'required',
                 'domain' => 'required|string|unique:centers,domain,' . $this->id,
+                'business_type' => 'required|in:salon,cafe,restaurant,retail',
                 'email' => ['required', 'email', new GlobalEmailUnique($this->id, 'centers')],
                 'country_code' => 'required|string',
                 'phone' => 'required|numeric|digits_between:6,10|unique:centers,phone,' . $this->id,
@@ -73,6 +74,7 @@ class CenterRequest extends FormRequest
             return [
                 'name' => 'required',
                 'domain' => 'required|string|unique:centers',
+                'business_type' => 'required|in:salon,cafe,restaurant,retail',
                 'email' => ['required', 'email', new GlobalEmailUnique()],
                 'country_code' => 'required|string',
                 'phone' => 'required|numeric|digits_between:6,10|unique:centers',

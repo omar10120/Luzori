@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Enums\PageEnum;
+use App\Business\BusinessProfileResolver;
+use App\Business\FeatureRegistry;
 use App\Models\Page;
 use App\Services\AppNotificationService;
 use App\Services\CenterLookup;
@@ -19,7 +21,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->singleton(FeatureRegistry::class);
+        $this->app->singleton(BusinessProfileResolver::class);
     }
 
     /**
@@ -81,6 +84,11 @@ class AppServiceProvider extends ServiceProvider
                         }
 
                         if ($center) {
+                            $profileResolver = app(BusinessProfileResolver::class);
+                            $businessProfile = $profileResolver->resolveCenter($center);
+                            $view->with('businessProfile', $businessProfile);
+                            $view->with('businessFeatures', $businessProfile->features());
+
                             $nav = $service->navbarForCenter($center, 10, (int) get_user_role() === 1);
                             $view->with('number_notifications', $nav['unread']);
                             $view->with('notis', $nav['items']);

@@ -48,6 +48,26 @@
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="mb-1">
+                                    <label class="form-label">{{ __('field.business_type') }}</label>
+                                    <select class="select2 form-control" name="business_type" required>
+                                        @foreach ([
+                                            'salon' => __('field.business_type_salon'),
+                                            'cafe' => __('field.business_type_cafe'),
+                                            'restaurant' => __('field.business_type_restaurant'),
+                                            'retail' => __('field.business_type_retail'),
+                                        ] as $businessType => $businessLabel)
+                                            <option value="{{ $businessType }}"
+                                                {{ ($item?->business_type ?? 'salon') === $businessType ? 'selected' : '' }}>
+                                                {{ $businessLabel }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-1">
                                     <label class="form-label">{{ __('field.email') }}</label>
                                     <input type="text" name="email" class="form-control dt-email"
                                         placeholder="{{ __('field.email') }}" value="{{ $item ? $item->email : '' }}" />
