@@ -1409,12 +1409,14 @@
                                 <input type="tel" maxlength="7" id="quick_customer_phone" class="form-control" name="phone" required pattern="[0-9]{7}" title="{{ __('field.phone_must_be_7_digits') }}" />
                                 <div class="invalid-feedback"></div>
                             </div>
-                            <div class="col-md-12 mb-3">
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" id="quick_customer_is_default" name="is_default" value="1" />
-                                    <label class="form-check-label" for="quick_customer_is_default">{{ __('field.is_default') }}</label>
+                            @if ((int) get_user_role() === 1)
+                                <div class="col-md-12 mb-3">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="quick_customer_is_default" name="is_default" value="1" />
+                                        <label class="form-check-label" for="quick_customer_is_default">{{ __('field.is_default') }}</label>
+                                    </div>
                                 </div>
-                            </div>
+                            @endif
                         </div>
 
                         
