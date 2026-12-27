@@ -1088,13 +1088,16 @@
                                         </div>
                                         <div class="col-md-12 mb-2">
                                             <div class="mb-1">
-                                                <label for="product-discount" class="form-label">{{ __('field.discount_codes') }}</label>
-                                                <select name="discount" id="product-discount" class="form-control">
-                                                    <option value="">{{ __('field.select_discount') }}</option>
-                                                    @for ($i = 1; $i <= 15; $i++)
-                                                        <option value="{{ $i }}">{{ $i . '%' }}</option>
-                                                    @endfor
-                                                </select>
+                                            <label for="product-discount" class="form-label">
+                                                    {{ __('field.discount_codes') }}
+                                                    <small class="text-muted">({{ __('field.optional') ?? 'optional' }})</small>
+                                                </label>
+                                                    <select name="discount" id="product-discount" class="form-control">
+                                                        <option value="">{{ __('field.select_discount') }}</option>
+                                                        @for ($i = 1; $i <= 15; $i++)
+                                                            <option value="{{ $i }}">{{ $i . '%' }}</option>
+                                                        @endfor
+                                                    </select>
                                             </div>
                                         </div>
                                      
@@ -3424,13 +3427,13 @@
 
 
                 // Commission is required if worker is selected
-                if (workerId && workerId != '' && !commission) {
-                    if (typeof toastr !== 'undefined') {
-                        toastr.error('{{ __('field.commission_is_required_when_worker_selected') }}');
-                    }
-                    $('#product-commission').focus();
-                    return;
-                }
+                // if (workerId && workerId != '' && !commission) {
+                //     if (typeof toastr !== 'undefined') {
+                //         toastr.error('{{ __('field.commission_is_required_when_worker_selected') }}');
+                //     }
+                //     $('#product-commission').focus();
+                //     return;
+                // }
 
                 // Validate payment method
                 if (!paymentType || paymentType === '') {
