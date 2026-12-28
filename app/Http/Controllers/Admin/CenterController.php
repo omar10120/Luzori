@@ -41,7 +41,12 @@ class CenterController extends Controller
     public function index(CenterDataTable $dataTable)
     {
         $title = __('locale.' . $this->plural);
-        return $dataTable->render("Admin.SubViews.core-table", compact('title'));
+        $centersByType = Center::query()
+            ->selectRaw('business_type, COUNT(*) as total')
+            ->groupBy('business_type')
+            ->pluck('total', 'business_type');
+
+        return $dataTable->render('Admin.SubViews.Center.list', compact('title', 'centersByType'));
     }
 
     public function create(Request $request)

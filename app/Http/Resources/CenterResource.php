@@ -26,6 +26,7 @@ class CenterResource extends JsonResource
         $res['domain'] = $this->domain;
         $res['status'] = $this->status;
         $res['rate']   = $this->rate;
+        $res['business_type'] = $this->business_type ?: 'salon';
 
         $res['logo'] = $this->getFirstMediaUrl('Center') ?: asset('assets/img/avatars/1.png');
 

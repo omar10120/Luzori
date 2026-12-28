@@ -42,7 +42,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('centers/{centerId}/global-products/{productId}', [GlobalProductController::class, 'show']);
     Route::get('centers/{centerId}/global-products', [GlobalProductController::class, 'centerProducts']);
     
-    Route::prefix('booking')->group(function () {
+    Route::prefix('booking')->middleware('module:bookings')->group(function () {
         Route::post('store', [BookingController::class, 'store']);
         Route::get('list', [BookingController::class, 'list']);
     });
@@ -50,9 +50,11 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::prefix('packages')->group(function () {
         Route::get('/', [PackageController::class, 'userPurchased']);
-        Route::get('{center_id}', [PackageController::class, 'index']);
-        Route::get('available/{center_id}', [PackageController::class, 'available']);
-        Route::post('store/{center_id}', [PackageController::class, 'store']);
+        Route::middleware('module:packages')->group(function () {
+            Route::get('{center_id}', [PackageController::class, 'index']);
+            Route::get('available/{center_id}', [PackageController::class, 'available']);
+            Route::post('store/{center_id}', [PackageController::class, 'store']);
+        });
     });
 
     

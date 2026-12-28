@@ -1088,13 +1088,16 @@
                                         </div>
                                         <div class="col-md-12 mb-2">
                                             <div class="mb-1">
-                                                <label for="product-discount" class="form-label">{{ __('field.discount_codes') }}</label>
-                                                <select name="discount" id="product-discount" class="form-control">
-                                                    <option value="">{{ __('field.select_discount') }}</option>
-                                                    @for ($i = 1; $i <= 15; $i++)
-                                                        <option value="{{ $i }}">{{ $i . '%' }}</option>
-                                                    @endfor
-                                                </select>
+                                            <label for="product-discount" class="form-label">
+                                                    {{ __('field.discount_codes') }}
+                                                    <small class="text-muted">({{ __('field.optional') ?? 'optional' }})</small>
+                                                </label>
+                                                    <select name="discount" id="product-discount" class="form-control">
+                                                        <option value="">{{ __('field.select_discount') }}</option>
+                                                        @for ($i = 1; $i <= 15; $i++)
+                                                            <option value="{{ $i }}">{{ $i . '%' }}</option>
+                                                        @endfor
+                                                    </select>
                                             </div>
                                         </div>
                                      
@@ -1409,12 +1412,14 @@
                                 <input type="tel" maxlength="7" id="quick_customer_phone" class="form-control" name="phone" required pattern="[0-9]{7}" title="{{ __('field.phone_must_be_7_digits') }}" />
                                 <div class="invalid-feedback"></div>
                             </div>
-                            <div class="col-md-12 mb-3">
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" id="quick_customer_is_default" name="is_default" value="1" />
-                                    <label class="form-check-label" for="quick_customer_is_default">{{ __('field.is_default') }}</label>
+                            @if ((int) get_user_role() === 1)
+                                <div class="col-md-12 mb-3">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="quick_customer_is_default" name="is_default" value="1" />
+                                        <label class="form-check-label" for="quick_customer_is_default">{{ __('field.is_default') }}</label>
+                                    </div>
                                 </div>
-                            </div>
+                            @endif
                         </div>
 
                         
@@ -1498,12 +1503,14 @@
                                 <input type="number" maxlength="7" id="edit_customer_phone" class="form-control" name="phone" required />
                                 <div class="invalid-feedback"></div>
                             </div>
-                            <div class="col-md-12 mb-3">
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" id="edit_customer_is_default" name="is_default" value="1" checked />
-                                    <label class="form-check-label" for="edit_customer_is_default">{{ __('field.is_default') }}</label>
+                            @if ((int) get_user_role() === 1)
+                                <div class="col-md-12 mb-3">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="edit_customer_is_default" name="is_default" value="1" checked />
+                                        <label class="form-check-label" for="edit_customer_is_default">{{ __('field.is_default') }}</label>
+                                    </div>
                                 </div>
-                            </div>
+                            @endif
                         </div>
                         <div class="mb-3">
                             <label for="edit_customer_image" class="form-label">
@@ -3420,13 +3427,13 @@
 
 
                 // Commission is required if worker is selected
-                if (workerId && workerId != '' && !commission) {
-                    if (typeof toastr !== 'undefined') {
-                        toastr.error('{{ __('field.commission_is_required_when_worker_selected') }}');
-                    }
-                    $('#product-commission').focus();
-                    return;
-                }
+                // if (workerId && workerId != '' && !commission) {
+                //     if (typeof toastr !== 'undefined') {
+                //         toastr.error('{{ __('field.commission_is_required_when_worker_selected') }}');
+                //     }
+                //     $('#product-commission').focus();
+                //     return;
+                // }
 
                 // Validate payment method
                 if (!paymentType || paymentType === '') {

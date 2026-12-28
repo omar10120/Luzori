@@ -69,6 +69,10 @@ class CenterDataTable extends DataTable
             ->editColumn('rate', function ($row) {
                 return ucfirst(str_replace('_', ' ', $row->rate ?? '---'));
             })
+            ->editColumn('business_type', function ($row) {
+                $type = $row->business_type ?? 'salon';
+                return __('field.business_type_' . $type);
+            })
             ->editColumn('role', function ($row) {
                 $role = 'لا يوجد';
                 if ($row->relationLoaded('roles') ? $row->roles->isNotEmpty() : $row->roles()->count()) {
@@ -98,7 +102,16 @@ class CenterDataTable extends DataTable
 
     public function query(Center $model): QueryBuilder
     {
-        return $model->query()->withTrashed()->with(['media', 'roles'])->orderBy($this->plural . '.id', 'DESC');
+        $query = $model->query()->withTrashed()->with(['media'])->orderBy($this->plural . '.id', 'DESC');
+
+        $type = request('business_type');
+        if ($type
+            && in_array($type, config('business_profiles.types', []), true)
+            && \Illuminate\Support\Facades\Schema::connection('central')->hasColumn('centers', 'business_type')) {
+            $query->where('business_type', $type);
+        }
+
+        return $query;
     }
 
     public function html(): HtmlBuilder
@@ -110,7 +123,9 @@ class CenterDataTable extends DataTable
             ->setTableId($this->plural . '-table')
             ->addTableClass('dt-responsive')
             ->columns($this->getColumns())
-            ->minifiedAjax()
+            ->minifiedAjax('', null, [
+                'business_type' => '$("#filter_business_type").val()',
+            ])
             ->orderBy(1)
             ->responsive(false)
             ->dom('
@@ -173,6 +188,7 @@ class CenterDataTable extends DataTable
             Column::computed('primary_image')->title(__('field.image'))->addClass('all'),
             Column::make('name')->title(__('field.name'))->addClass('all'),
             Column::make('domain')->title(__('field.domain'))->addClass('all'),
+            Column::make('business_type')->title(__('field.business_type'))->addClass('all'),
             Column::make('email')->title(__('field.email'))->addClass('all'),
             Column::make('phone')->title(__('field.phone'))->addClass('all'),
             Column::computed('approval_status')->title(__('field.status'))->addClass('all'),

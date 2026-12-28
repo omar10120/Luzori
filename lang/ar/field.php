@@ -691,5 +691,16 @@ return [
     'suggested_duration'             => 'المدة المقترحة',
     'minutes'                        => 'دقيقة',
     'from_calendar'                  => 'من التقويم',
+    'only_super_admin_can_change'    => 'لا يمكن تغيير ذلك إلا من قبل المشرف الرئيسي',
+    'business_type'                  => 'نوع النشاط',
+    'business_profile'               => 'ملف النشاط',
+    'business_type_salon'            => 'صالون',
+    'business_type_coffee_shop'      => 'مقهى',
+    'business_type_restaurant'       => 'مطعم',
+    'business_type_retail'           => 'متجر تجزئة',
+    'module_not_available'           => 'الوحدة غير متاحة',
+    'unsupported_business_type'      => 'نوع نشاط غير مدعوم',
+    'business_type_locked'           => 'لا يمكن تغيير نوع النشاط بعد وجود معاملات تشغيلية.',
+    'all_business_types'             => 'كل أنواع الأنشطة',
 
 ];

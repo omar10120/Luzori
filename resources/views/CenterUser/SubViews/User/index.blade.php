@@ -144,17 +144,36 @@
                         </div>
                     </div>
 
-                    <div class="row mb-3">
-                        <div class="col-md-12">
-                            <div class="lz-default-check">
-                                <input type="hidden" name="is_default" value="0" />
-                                <input type="checkbox" name="is_default" value="1" id="is_default"
-                                    class="form-check-input"
-                                    {{ $item && $item->is_default ? 'checked' : '' }} />
-                                <label class="lz-field-label" for="is_default">{{ __('field.is_default') }}</label>
+                    @php
+                        $isSuperAdmin = ((int) get_user_role() === 1);
+                    @endphp
+
+                    @if ($isSuperAdmin)
+                        <div class="row mb-3">
+                            <div class="col-md-12">
+                                <div class="lz-default-check">
+                                    <input type="hidden" name="is_default" value="0" />
+                                    <input type="checkbox" name="is_default" value="1" id="is_default"
+                                        class="form-check-input"
+                                        {{ $item && $item->is_default ? 'checked' : '' }} />
+                                    <label class="lz-field-label" for="is_default">{{ __('field.is_default') }}</label>
+                                </div>
                             </div>
                         </div>
-                    </div>
+                    @elseif ($item && $item->is_default)
+                        {{-- Read-only indicator for non-super-admin when the user is currently the default --}}
+                        <div class="row mb-3">
+                            <div class="col-md-12">
+                                <div class="lz-default-check">
+                                    <input type="checkbox" class="form-check-input" checked disabled />
+                                    <label class="lz-field-label">
+                                        {{ __('field.is_default') }}
+                                        <small class="text-muted">({{ __('field.only_super_admin_can_change') ?? 'Only Super Admin can change' }})</small>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
 
                     <div class="row">
                         <div class="col-md-12">

@@ -1216,6 +1216,14 @@
                             <span id="iban-prefix-hint" class="visually-hidden">{{ __('center_register.iban_ae_fixed') }}</span>
                         </div>
 
+                        <!-- Business Type -->
+                        <label class="form-label-bs">{{ __('center_register.label_business_type') }} <span class="text-danger">*</span></label>
+                        <select name="business_type" class="form-select form-control-custom mb-3 bg-custom" required>
+                            <option value="salon" selected>{{ __('field.business_type_salon') }}</option>
+                            <option value="coffee_shop">{{ __('field.business_type_coffee_shop') }}</option>
+                        </select>
+                        <div class="invalid-feedback-field mb-2" data-field-error="business_type"></div>
+
                         <!-- Currency -->
                         <label class="form-label-bs">{{ __('center_register.label_currency') }}</label>
                         <select name="currency" class="form-select form-control-custom mb-3 bg-custom">
