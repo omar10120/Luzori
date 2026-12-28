@@ -42,7 +42,7 @@ class StockIssueRequest extends FormRequest
             'post_now' => 'nullable|boolean',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|integer|exists:products,id',
-            'items.*.quantity' => 'required|integer|min:1',
+            'items.*.quantity' => 'required|numeric|min:0.001',
             'items.*.unit_cost' => 'nullable|numeric|min:0',
             'items.*.reason' => $isDamaged ? 'required|string|max:1000' : 'nullable|string|max:1000',
         ];

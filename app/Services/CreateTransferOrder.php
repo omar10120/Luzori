@@ -21,9 +21,9 @@ class CreateTransferOrder
             }
 
             foreach ($order->items as $item) {
-                $orderQuantity = (float) $item->order_qty;
-                if ($orderQuantity < 1 || floor($orderQuantity) !== $orderQuantity) {
-                    throw new RuntimeException('Main stock transfer quantities must be whole numbers.');
+                $orderQuantity = \App\Support\CafeQuantity::of($item->order_qty);
+                if ($orderQuantity <= 0) {
+                    throw new RuntimeException('Main stock transfer quantities must be greater than zero.');
                 }
 
                 $product = Product::query()
@@ -34,7 +34,7 @@ class CreateTransferOrder
                 $stockQuery = MainStock::query()->where('product_id', $product->id);
                 $skuId === null ? $stockQuery->whereNull('sku_id') : $stockQuery->where('sku_id', $skuId);
                 $stock = $stockQuery->lockForUpdate()->first();
-                $requiredQuantity = (int) $orderQuantity * $branchCount;
+                $requiredQuantity = \App\Support\CafeQuantity::of($orderQuantity * $branchCount);
 
                 if (!$stock) {
                     $stock = MainStock::create([

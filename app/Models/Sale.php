@@ -40,6 +40,7 @@ class Sale extends Model
     public function bookings(): HasMany            { return $this->hasMany(Booking::class); }
     public function buyProducts(): HasMany         { return $this->hasMany(BuyProduct::class); }
     public function tips(): HasMany                { return $this->hasMany(SaleTip::class); }
+    public function cafeOrder()                    { return $this->hasOne(CafeOrder::class, 'sale_id'); }
 
     public static function splitInclusiveVat(float $inclusive): array
     {

@@ -380,6 +380,14 @@ class SalesDataTable extends DataTable
                             $methods[] = $buyProduct->payment_type;
                         }
                     }
+                    if (\Illuminate\Support\Facades\Schema::hasTable('cafe_orders')) {
+                        $cafeOrder = $row->cafeOrder;
+                        foreach ($cafeOrder?->payments ?? [] as $cafePayment) {
+                            if (($cafePayment->status ?? null) === 'confirmed' && !empty($cafePayment->method_name) && !in_array($cafePayment->method_name, $methods, true)) {
+                                $methods[] = $cafePayment->method_name;
+                            }
+                        }
+                    }
                     foreach ($this->collectCouponDetails($row) as $coupon) {
                         if (!empty($coupon['type']) && $coupon['type'] !== '-' && !in_array($coupon['type'], $methods, true)) {
                             $methods[] = $coupon['type'];
@@ -482,6 +490,10 @@ class SalesDataTable extends DataTable
             'buyProducts.sales_worker' => fn ($q) => $q->withTrashed(),
             'buyProducts.worker' => fn ($q) => $q->withTrashed(),
         ]);
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('cafe_orders')) {
+            $query->with(['cafeOrder.payments']);
+        }
 
         if ($branchId !== null && (int) get_user_role() !== 1) {
             $query->where('branch_id', $branchId);
@@ -703,6 +715,14 @@ JS;
         foreach ($row->buyProducts ?? [] as $buyProduct) {
             if (!empty($buyProduct->payment_type) && !in_array($buyProduct->payment_type, $paymentMethods, true)) {
                 $paymentMethods[] = (string) $buyProduct->payment_type;
+            }
+        }
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('cafe_orders')) {
+            foreach ($row->cafeOrder?->payments ?? [] as $cafePayment) {
+                if (($cafePayment->status ?? null) === 'confirmed' && !empty($cafePayment->method_name) && !in_array($cafePayment->method_name, $paymentMethods, true)) {
+                    $paymentMethods[] = (string) $cafePayment->method_name;
+                }
             }
         }
 

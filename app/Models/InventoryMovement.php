@@ -23,7 +23,7 @@ class InventoryMovement extends Model
     ];
 
     protected $casts = [
-        'quantity' => 'integer',
+        'quantity' => 'decimal:3',
         'is_main_stock' => 'boolean',
     ];
 

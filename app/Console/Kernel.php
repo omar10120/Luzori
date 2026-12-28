@@ -14,7 +14,10 @@ class Kernel extends ConsoleKernel
     {
         // $schedule->command('inspire')->hourly();
         $schedule->command('workers:visa-expiry')->daily();
-        $schedule->command('centers:drive-backup')->dailyAt('03:00'); 
+        $schedule->command('centers:drive-backup')->dailyAt('03:00');
+        $schedule->command('cafe:release-expired-reservations')->everyMinute();
+        $schedule->command('cafe:outbox-dispatch')->everyMinute();
+        $schedule->command('cafe:recover-paid-orders')->everyMinute(); 
 
     }
 

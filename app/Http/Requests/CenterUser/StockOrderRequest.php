@@ -31,7 +31,7 @@ class StockOrderRequest extends FormRequest
             'expected_at' => 'nullable|date',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
-            'items.*.order_qty' => 'required|integer|min:1',
+            'items.*.order_qty' => 'required|numeric|min:0.001',
             'items.*.unit_cost' => 'required|numeric|min:0',
         ];
     }

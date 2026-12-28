@@ -57,6 +57,15 @@ use App\Http\Controllers\CenterUser\InvoiceSettingController;
 use App\Http\Controllers\CenterUser\MainSettingsController;
 use App\Http\Controllers\CenterUser\TrustedDeviceController;
 use App\Http\Controllers\CenterUser\ReportSettingController;
+use App\Http\Controllers\CenterUser\Cafe\CafeDashboardController;
+use App\Http\Controllers\CenterUser\Cafe\CafeMenuController;
+use App\Http\Controllers\CenterUser\Cafe\CafeRecipeController;
+use App\Http\Controllers\CenterUser\Cafe\CafePosController;
+use App\Http\Controllers\CenterUser\Cafe\CafeOrderController;
+use App\Http\Controllers\CenterUser\Cafe\CafeKitchenController;
+use App\Http\Controllers\CenterUser\Cafe\CafeWasteController;
+use App\Http\Controllers\CenterUser\Cafe\CafeReportController;
+use App\Http\Controllers\CenterUser\Cafe\CafeSettingsController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -86,6 +95,65 @@ Route::post('verify/resend', [LoginController::class, 'resendCode'])->name('veri
 Route::group(['middleware' => ['auth_center_user:center_user', 'trusted_device']], function () {
     Route::get('logout', [LoginController::class, 'logout'])->name('logout');
     Route::match(['get', 'post'], 'cp', [HomeController::class, 'cp'])->name('cp');
+
+    Route::group(['prefix' => 'cafe', 'as' => 'cafe.'], function () {
+        Route::get('dashboard', [CafeDashboardController::class, 'index'])->middleware('module:cafe_dashboard')->name('dashboard');
+
+        Route::middleware('module:cafe_menu')->group(function () {
+            Route::get('menu', [CafeMenuController::class, 'index'])->name('menu');
+            Route::post('menu/category', [CafeMenuController::class, 'saveCategory'])->name('menu.category');
+            Route::post('menu/item', [CafeMenuController::class, 'saveItem'])->name('menu.item');
+            Route::post('menu/variant', [CafeMenuController::class, 'saveVariant'])->name('menu.variant');
+            Route::post('menu/modifier-group', [CafeMenuController::class, 'saveModifierGroup'])->name('menu.modifier-group');
+            Route::post('menu/modifier', [CafeMenuController::class, 'saveModifier'])->name('menu.modifier');
+            Route::post('menu/branch-setting', [CafeMenuController::class, 'saveBranchSetting'])->name('menu.branch-setting');
+            Route::post('menu/item/{id}/delete', [CafeMenuController::class, 'destroyItem'])->name('menu.item.delete');
+        });
+
+        Route::middleware('module:cafe_recipes')->group(function () {
+            Route::get('recipes', [CafeRecipeController::class, 'index'])->name('recipes');
+            Route::post('recipes', [CafeRecipeController::class, 'save'])->name('recipes.save');
+            Route::post('recipes/modifier-effects', [CafeRecipeController::class, 'saveModifierEffects'])->name('recipes.modifier-effects');
+        });
+
+        Route::middleware('module:cafe_pos')->group(function () {
+            Route::get('pos', [CafePosController::class, 'index'])->name('pos');
+            Route::post('pos/start', [CafePosController::class, 'start'])->name('pos.start');
+            Route::post('pos/{id}/line', [CafePosController::class, 'addLine'])->name('pos.line');
+            Route::post('pos/{id}/line/{lineId}/delete', [CafePosController::class, 'removeLine'])->name('pos.line.delete');
+            Route::post('pos/{id}/pay', [CafePosController::class, 'pay'])->name('pos.pay');
+        });
+
+        Route::middleware('module:cafe_orders')->group(function () {
+            Route::get('orders', [CafeOrderController::class, 'index'])->name('orders');
+            Route::get('orders/{id}', [CafeOrderController::class, 'show'])->name('orders.show');
+            Route::post('orders/{id}/cancel', [CafeOrderController::class, 'cancel'])->name('orders.cancel');
+            Route::post('orders/{id}/refund', [CafeOrderController::class, 'refund'])->name('orders.refund');
+            Route::post('orders/{id}/refund/{refundId}/approve', [CafeOrderController::class, 'approveRefund'])->name('orders.refund.approve');
+        });
+
+        Route::middleware('module:cafe_kitchen')->group(function () {
+            Route::get('kitchen', [CafeKitchenController::class, 'index'])->name('kitchen');
+            Route::post('kitchen/tickets/{id}/start', [CafeKitchenController::class, 'start'])->name('kitchen.start');
+            Route::post('kitchen/tickets/{id}/ready', [CafeKitchenController::class, 'ready'])->name('kitchen.ready');
+            Route::post('kitchen/orders/{orderId}/complete', [CafeKitchenController::class, 'complete'])->name('kitchen.complete');
+            Route::post('kitchen/items/{itemId}/remake', [CafeKitchenController::class, 'remake'])->name('kitchen.remake');
+        });
+
+        Route::middleware('module:cafe_waste')->group(function () {
+            Route::get('waste', [CafeWasteController::class, 'index'])->name('waste');
+            Route::post('waste', [CafeWasteController::class, 'store'])->name('waste.store');
+            Route::post('waste/{id}/approve', [CafeWasteController::class, 'approve'])->name('waste.approve');
+        });
+
+        Route::get('reports', [CafeReportController::class, 'index'])->middleware('module:cafe_reports')->name('reports');
+
+        Route::middleware('module:cafe_settings')->group(function () {
+            Route::get('settings', [CafeSettingsController::class, 'index'])->name('settings');
+            Route::post('settings', [CafeSettingsController::class, 'save'])->name('settings.save');
+            Route::post('settings/outbox/{id}/retry', [CafeSettingsController::class, 'retryOutbox'])->name('settings.outbox.retry');
+        });
+    });
     Route::get('cp/stats', [HomeController::class, 'dashboardStats'])->name('cp.stats');
     Route::get('dashboard/details/{type}', [HomeController::class, 'getDetails'])->name('dashboard.details');
 

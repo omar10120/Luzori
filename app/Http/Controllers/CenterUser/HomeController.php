@@ -20,6 +20,10 @@ class HomeController extends Controller
 {
     public function cp(Request $request)
     {
+        if ($this->isCoffeeShop()) {
+            return redirect()->route('center_user.cafe.dashboard');
+        }
+
         $salesPeriod = $this->salesPeriod($request);
 
         return view('CenterUser.SubViews.cp', compact('salesPeriod'));
@@ -27,6 +31,10 @@ class HomeController extends Controller
 
     public function dashboardStats(Request $request)
     {
+        if ($this->isCoffeeShop()) {
+            abort(403, __('field.module_not_available'));
+        }
+
         $salesPeriod = $this->salesPeriod($request);
         $currency = trim(get_currency());
 
@@ -505,6 +513,10 @@ class HomeController extends Controller
     
     public function getDetails($type)
     {
+        if ($this->isCoffeeShop()) {
+            abort(403, __('field.module_not_available'));
+        }
+
         switch ($type) {
             case 'services':
                 return $this->getServicesDetails();
@@ -932,5 +944,9 @@ class HomeController extends Controller
             'html' => $html
         ]);
     }
-    
+
+    private function isCoffeeShop(): bool
+    {
+        return app(\App\Services\Business\BusinessProfileResolver::class)->businessType() === 'coffee_shop';
+    }
 }

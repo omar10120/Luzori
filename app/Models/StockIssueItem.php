@@ -24,7 +24,7 @@ class StockIssueItem extends Model
     ];
 
     protected $casts = [
-        'quantity' => 'integer',
+        'quantity' => 'decimal:3',
         'unit_cost' => 'decimal:2',
         'line_total' => 'decimal:2',
     ];

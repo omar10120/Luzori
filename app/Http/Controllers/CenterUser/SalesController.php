@@ -182,7 +182,7 @@ class SalesController extends Controller
                     'price' => $price,
                     'supply_price' => (float) ($product->supply_price ?? 0),
                     'retail_price' => (float) ($product->retail_price ?? 0),
-                    'stock_quantity' => (int) ($product->stock_quantity ?? 0),
+                    'stock_quantity' => (float) ($product->stock_quantity ?? 0),
                 ],
             ];
         });
@@ -443,12 +443,12 @@ class SalesController extends Controller
             return MyHelper::responseJSON('No branch found for this sale', Response::HTTP_BAD_REQUEST);
         }
 
-        // Validate stock when tracking is enabled or branch stock exists
-            $productBranch = \App\Models\ProductBranch::where('product_id', $product->id)
-                ->where('branch_id', $branchId)
-                ->first();
+        $productBranch = \App\Models\ProductBranch::where('product_id', $product->id)
+            ->where('branch_id', $branchId)
+            ->first();
         if ($product->track_stock || $productBranch) {
-            if (!$productBranch || $productBranch->stock_quantity < $request->quantity) {
+            $available = app(\App\Services\BranchInventoryService::class)->available((int) $product->id, (int) $branchId);
+            if (!$productBranch || $available < (float) $request->quantity) {
                 return MyHelper::responseJSON("Insufficient stock. Available: {$available}", Response::HTTP_BAD_REQUEST);
             }
         }
@@ -835,6 +835,8 @@ class SalesController extends Controller
                 ]);
             } elseif ($saleItem->item_type === 'buy_product' && $saleItem->itemable) {
                 $saleItem->itemable->load(['details.product.translation']);
+            } elseif ($saleItem->item_type === 'cafe_order' && $saleItem->itemable) {
+                $saleItem->itemable->load(['modifiers']);
             } elseif ($saleItem->item_type === 'user_package' && $saleItem->itemable) {
                 $saleItem->itemable->load(['package']);
             }
@@ -965,6 +967,8 @@ class SalesController extends Controller
                 $saleItem->itemable->load(['details.service.translation']);
             } elseif ($saleItem->item_type === 'buy_product' && $saleItem->itemable) {
                 $saleItem->itemable->load(['details.product.translation']);
+            } elseif ($saleItem->item_type === 'cafe_order' && $saleItem->itemable) {
+                $saleItem->itemable->load(['modifiers']);
             }
         }
 
@@ -984,6 +988,14 @@ class SalesController extends Controller
         foreach ($sale->buyProducts ?? [] as $buyProduct) {
             if (!empty($buyProduct->payment_type) && !in_array($buyProduct->payment_type, $paymentMethods, true)) {
                 $paymentMethods[] = (string) $buyProduct->payment_type;
+            }
+        }
+        if (\Illuminate\Support\Facades\Schema::hasTable('cafe_order_payments')) {
+            $cafeOrder = \App\Models\CafeOrder::query()->where('sale_id', $sale->id)->first();
+            foreach ($cafeOrder?->payments()->where('status', 'confirmed')->get() ?? [] as $cafePayment) {
+                if (!empty($cafePayment->method_name) && !in_array($cafePayment->method_name, $paymentMethods, true)) {
+                    $paymentMethods[] = (string) $cafePayment->method_name;
+                }
             }
         }
         $paymentMethod = empty($paymentMethods) ? '-' : implode(', ', $paymentMethods);
@@ -1270,7 +1282,11 @@ class SalesController extends Controller
                                     ->first();
 
                                 if ($productBranch) {
-                                    $productBranch->increment('stock_quantity', (int) $qty);
+                                    app(\App\Services\BranchInventoryService::class)->addOnHand(
+                                        (int) $productId,
+                                        (int) $branchId,
+                                        (float) $qty
+                                    );
                                 }
 
                                 $movementService->record(

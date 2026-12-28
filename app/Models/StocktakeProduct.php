@@ -24,9 +24,9 @@ class StocktakeProduct extends Model
     ];
 
     protected $casts = [
-        'expected_qty' => 'integer',
-        'counted_qty' => 'integer',
-        'difference' => 'integer',
+        'expected_qty' => 'decimal:3',
+        'counted_qty' => 'decimal:3',
+        'difference' => 'decimal:3',
         'cost' => 'decimal:2',
     ];
 

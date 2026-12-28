@@ -527,9 +527,10 @@ class BuyProductController extends Controller
             throw new \Exception('Product not available in this branch');
         }
 
-        if ($productBranch->stock_quantity < $quantity) {
+        $available = app(\App\Services\BranchInventoryService::class)->available($productId, $branchId);
+        if ($available < (float) $quantity) {
             throw new \Exception(
-                "Insufficient stock. Available: {$productBranch->stock_quantity}, Requested: {$quantity}"
+                "Insufficient stock. Available: {$available}, Requested: {$quantity}"
             );
         }
     }
@@ -552,15 +553,12 @@ class BuyProductController extends Controller
             $productBranch->restore();
         }
 
-        $productBranch->decrement('stock_quantity', $quantity);
-
-        app(InventoryMovementService::class)->record(
+        app(\App\Services\BranchInventoryService::class)->deductOnHand(
             (int) $product->id,
             $branchId,
-            -$quantity,
+            (float) $quantity,
             InventoryMovement::TYPE_SALE,
             $buyProduct,
-            $product->primarySku?->id,
             'App buy product sale'
         );
     }

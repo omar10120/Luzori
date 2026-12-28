@@ -51,7 +51,7 @@ class BusinessProfileResolver
 
         $host = $request->getHost();
         if (in_array($host, ['127.0.0.1', 'localhost'], true)) {
-            $center = Center::query()->where('domain', 'center_b4')->first();
+            $center = app(LocalCenterResolver::class)->resolve($request);
             if ($center) {
                 return $center;
             }

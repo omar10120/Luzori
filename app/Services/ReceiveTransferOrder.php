@@ -26,8 +26,8 @@ class ReceiveTransferOrder
 
             foreach ($order->items as $item) {
                 $payload = $itemsById->get($item->id);
-                $orderQuantity = (int) $item->order_qty;
-                $receivedQuantity = (int) $payload['received_qty'];
+                $orderQuantity = \App\Support\CafeQuantity::of($item->order_qty);
+                $receivedQuantity = \App\Support\CafeQuantity::of($payload['received_qty']);
 
                 if ($receivedQuantity > $orderQuantity) {
                     throw new RuntimeException('Received quantity cannot exceed the ordered quantity.');
@@ -55,12 +55,12 @@ class ReceiveTransferOrder
                     ]);
                 }
 
-                $releaseReserved = min((int) $stock->reserved_quantity, $reservedQuantity);
+                $releaseReserved = min((float) $stock->reserved_quantity, $reservedQuantity);
                 if ($releaseReserved > 0) {
                     $stock->decrement('reserved_quantity', $releaseReserved);
                 }
 
-                $deductQuantity = min((int) $stock->quantity, $receivedTotal);
+                $deductQuantity = min((float) $stock->quantity, $receivedTotal);
                 if ($deductQuantity > 0) {
                     $stock->decrement('quantity', $deductQuantity);
 
@@ -78,19 +78,11 @@ class ReceiveTransferOrder
 
                 if ($receivedQuantity > 0) {
                 foreach ($branchIds as $branchId) {
-                    $productBranch = ProductBranch::withTrashed()->firstOrCreate(
-                        [
-                            'product_id' => $product->id,
-                            'branch_id' => $branchId,
-                        ],
-                        ['stock_quantity' => 0]
+                    app(BranchInventoryService::class)->addOnHand(
+                        (int) $product->id,
+                        (int) $branchId,
+                        $receivedQuantity
                     );
-
-                    if ($productBranch->trashed()) {
-                        $productBranch->restore();
-                    }
-
-                    $productBranch->increment('stock_quantity', $receivedQuantity);
 
                     app(InventoryMovementService::class)->record(
                         (int) $product->id,

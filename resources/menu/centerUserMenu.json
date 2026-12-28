@@ -3,6 +3,7 @@
     {
       "url": "center_user/cp",
       "name": "statistics",
+      "modules": ["dashboard"],
       "icon": "chart-pie",
       "slug": [
         "cp"
@@ -47,6 +48,97 @@
         "VIEW_CATEGORIES",
         "VIEW_INVOICE_SETTINGS"
       ]
+    },
+    {
+      "name": "cafe",
+      "modules": ["cafe_dashboard"],
+      "slug": ["cafe"],
+      "permissions": [
+        "VIEW_CAFE_DASHBOARD",
+        "VIEW_CAFE_MENU",
+        "ACCESS_CAFE_POS",
+        "VIEW_CAFE_ORDERS",
+        "ACCESS_CAFE_KITCHEN",
+        "VIEW_CAFE_RECIPES",
+        "VIEW_CAFE_REPORTS",
+        "MANAGE_CAFE_SETTINGS",
+        "CREATE_CAFE_WASTE"
+      ],
+      "submenu": [
+        {
+          "url": "center_user/cafe/dashboard",
+          "name": "cafe_dashboard",
+          "modules": ["cafe_dashboard"],
+          "slug": ["dashboard"],
+          "permissions": ["VIEW_CAFE_DASHBOARD"],
+          "icon": "chart-pie"
+        },
+        {
+          "url": "center_user/cafe/pos",
+          "name": "cafe_pos",
+          "modules": ["cafe_pos"],
+          "slug": ["pos"],
+          "permissions": ["ACCESS_CAFE_POS"],
+          "icon": "cash"
+        },
+        {
+          "url": "center_user/cafe/orders",
+          "name": "cafe_orders",
+          "modules": ["cafe_orders"],
+          "slug": ["orders"],
+          "permissions": ["VIEW_CAFE_ORDERS"],
+          "icon": "receipt"
+        },
+        {
+          "url": "center_user/cafe/kitchen",
+          "name": "cafe_kitchen",
+          "modules": ["cafe_kitchen"],
+          "slug": ["kitchen"],
+          "permissions": ["ACCESS_CAFE_KITCHEN"],
+          "icon": "chef-hat"
+        },
+        {
+          "url": "center_user/cafe/menu",
+          "name": "cafe_menu",
+          "modules": ["cafe_menu"],
+          "slug": ["menu"],
+          "permissions": ["VIEW_CAFE_MENU"],
+          "icon": "coffee"
+        },
+        {
+          "url": "center_user/cafe/recipes",
+          "name": "cafe_recipes",
+          "modules": ["cafe_recipes"],
+          "slug": ["recipes"],
+          "permissions": ["VIEW_CAFE_RECIPES"],
+          "icon": "list-details"
+        },
+        {
+          "url": "center_user/cafe/waste",
+          "name": "cafe_waste",
+          "modules": ["cafe_waste"],
+          "slug": ["waste"],
+          "permissions": ["CREATE_CAFE_WASTE"],
+          "icon": "trash"
+        },
+        {
+          "url": "center_user/cafe/reports",
+          "name": "cafe_reports",
+          "modules": ["cafe_reports"],
+          "slug": ["reports"],
+          "permissions": ["VIEW_CAFE_REPORTS"],
+          "icon": "chart-infographic"
+        },
+        {
+          "url": "center_user/cafe/settings",
+          "name": "cafe_settings",
+          "modules": ["cafe_settings"],
+          "slug": ["settings"],
+          "permissions": ["MANAGE_CAFE_SETTINGS"],
+          "icon": "settings"
+        }
+      ],
+      "icon": "coffee"
     },
     {
       "name": "branches",

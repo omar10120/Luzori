@@ -133,7 +133,7 @@
                         @foreach ($sale->saleItems as $saleItem)
                             <tr class="item">
                                 <td>
-                                    {{ $saleItem->item_type === 'booking' ? 'Service' : 'Product' }}
+                                    {{ $saleItem->item_type === 'booking' ? 'Service' : ($saleItem->item_type === 'cafe_order' ? 'Cafe' : 'Product') }}
                                 </td>
                                 <td>
                                     @if($saleItem->item_type === 'booking')
@@ -153,6 +153,18 @@
                                             })->filter()->implode(', ');
                                         @endphp
                                         {{ $products ?: '-' }}
+                                    @elseif($saleItem->item_type === 'cafe_order')
+                                        @php
+                                            $cafeItem = $saleItem->itemable;
+                                            $mods = $cafeItem?->modifiers?->pluck('modifier_name')->filter()->implode(', ');
+                                        @endphp
+                                        {{ $cafeItem?->item_name ?? '-' }}
+                                        @if($cafeItem?->variant_name)
+                                            <br>{{ $cafeItem->variant_name }}
+                                        @endif
+                                        @if($mods)
+                                            <br>{{ $mods }}
+                                        @endif
                                     @endif
                                 </td>
                                 <td>{{ $saleItem->quantity }}</td>

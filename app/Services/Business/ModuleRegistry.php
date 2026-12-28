@@ -13,7 +13,16 @@ class ModuleRegistry
         $profile = $this->resolver->profile($request);
         $modules = $profile['modules'] ?? [];
 
-        return in_array($module, $modules, true);
+        if (!in_array($module, $modules, true)) {
+            return false;
+        }
+
+        $gate = app(CafeSchemaGate::class);
+        if ($gate->isCafeModule($module) && !$gate->ready()) {
+            return false;
+        }
+
+        return true;
     }
 
     public function enabledModules($request = null): array

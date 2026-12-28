@@ -39,6 +39,9 @@ class StockIssue extends Model
         'posted_at',
         'reversed_by',
         'reversed_at',
+        'cafe_order_id',
+        'cafe_waste_reason',
+        'approval_status',
     ];
 
     protected $casts = [

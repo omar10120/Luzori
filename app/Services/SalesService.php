@@ -72,14 +72,15 @@ class SalesService
         ->get(['id', 'supply_price', 'retail_price'])
         ->map(function ($product) use ($stockBranchId) {
             $branchRows = $product->productBranches;
+            $inventory = app(BranchInventoryService::class);
             $product->stock_quantity = $stockBranchId
-                ? (int) $branchRows->where('branch_id', (int) $stockBranchId)->sum('stock_quantity')
-                : (int) $branchRows->sum('stock_quantity');
+                ? $inventory->available((int) $product->id, (int) $stockBranchId)
+                : (float) $branchRows->sum(fn ($row) => $row->availableQuantity());
 
             return $product;
         })
         ->filter(function ($product) {
-            return $product->productBranches->sum('stock_quantity') > 0;
+            return $product->productBranches->sum(fn ($row) => $row->availableQuantity()) > 0;
         })
         ->values();
 
@@ -986,8 +987,9 @@ class SalesService
             throw new \Exception('Product not available in this branch');
         }
 
-        if ($productBranch->stock_quantity < $quantity) {
-            throw new \Exception("Insufficient stock. Available: {$productBranch->stock_quantity}, Requested: {$quantity}");
+        $available = app(BranchInventoryService::class)->available((int) $productId, (int) $branchId);
+        if ($available < (float) $quantity) {
+            throw new \Exception("Insufficient stock. Available: {$available}, Requested: {$quantity}");
         }
     }
 
@@ -1015,15 +1017,12 @@ class SalesService
             $productBranch->restore();
         }
 
-        $productBranch->decrement('stock_quantity', (int) $quantity);
-
-        app(InventoryMovementService::class)->record(
+        app(BranchInventoryService::class)->deductOnHand(
             (int) $productId,
             (int) $branchId,
-            -((int) $quantity),
+            (float) $quantity,
             InventoryMovement::TYPE_SALE,
             $sale,
-            $product->primarySku?->id,
             'POS product sale'
         );
     }

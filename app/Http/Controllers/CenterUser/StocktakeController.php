@@ -280,6 +280,7 @@ class StocktakeController extends Controller
         $stocktake = Stocktake::with('stocktakeProducts')->findOrFail($id);
         
         if ($stocktake->status == 'completed') {
+            try {
             $movementService = app(\App\Services\InventoryMovementService::class);
 
             // Update stock quantities
@@ -290,12 +291,19 @@ class StocktakeController extends Controller
                         ->first();
 
                     if ($productBranch) {
-                        $oldQty = (int) $productBranch->stock_quantity;
-                        $newQty = (int) $stocktakeProduct->counted_qty;
-                        $delta = $newQty - $oldQty;
+                        $oldQty = (float) $productBranch->stock_quantity;
+                        $newQty = \App\Support\CafeQuantity::of($stocktakeProduct->counted_qty);
+                        $reserved = (float) ($productBranch->reserved_quantity ?? 0);
+                        if ($newQty < $reserved) {
+                            throw new \RuntimeException(__('field.cafe_stocktake_below_reserved'));
+                        }
+                        $delta = \App\Support\CafeQuantity::of($newQty - $oldQty);
 
-                        $productBranch->stock_quantity = $newQty;
-                        $productBranch->save();
+                        app(\App\Services\BranchInventoryService::class)->setOnHand(
+                            (int) $stocktakeProduct->product_id,
+                            (int) $stocktakeProduct->branch_id,
+                            $newQty
+                        );
 
                         if ($delta !== 0) {
                             $movementService->record(
@@ -316,6 +324,9 @@ class StocktakeController extends Controller
             $stocktake->reviewed_by = auth('center_user')->id();
             $stocktake->notes = $request->input('notes');
             $stocktake->save();
+            } catch (\Throwable $e) {
+                return redirect()->route('center_user.stocktakes.details', ['id' => $id])->with('error', $e->getMessage());
+            }
         }
 
         return redirect()->route('center_user.stocktakes.details', ['id' => $id])->with('success', 'Stocktake reviewed and stock updated successfully');

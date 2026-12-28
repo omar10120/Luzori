@@ -17,8 +17,8 @@ class MainStock extends Model
     ];
 
     protected $casts = [
-        'quantity' => 'integer',
-        'reserved_quantity' => 'integer',
+        'quantity' => 'decimal:3',
+        'reserved_quantity' => 'decimal:3',
         'reorder_level' => 'integer',
     ];
 
@@ -37,8 +37,8 @@ class MainStock extends Model
         return $query->whereColumn('quantity', '>', 'reserved_quantity');
     }
 
-    public function getAvailableQuantityAttribute(): int
+    public function getAvailableQuantityAttribute(): float
     {
-        return max(0, (int) $this->quantity - (int) $this->reserved_quantity);
+        return max(0, (float) $this->quantity - (float) $this->reserved_quantity);
     }
 }

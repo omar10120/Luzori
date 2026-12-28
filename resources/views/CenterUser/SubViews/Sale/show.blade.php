@@ -522,7 +522,7 @@
                                     : ($saleItem->item_type === 'user_package' ? 'is-package' : 'is-product');
                                 $typeLabel = $saleItem->item_type === 'booking'
                                     ? __('locale.bookings')
-                                    : ($saleItem->item_type === 'user_package' ? __('locale.packages') : __('locale.products'));
+                                    : ($saleItem->item_type === 'user_package' ? __('locale.packages') : ($saleItem->item_type === 'cafe_order' ? __('locale.cafe') : __('locale.products')));
                                 $itemEmployee = '-';
                             @endphp
                             <tr>
@@ -573,6 +573,15 @@
                                                 ?? '-';
                                         @endphp
                                         <span class="lz-item-name">{{ $products ?: '-' }}</span>
+                                    @elseif($saleItem->item_type === 'cafe_order')
+                                        @php
+                                            $cafeItem = $saleItem->itemable;
+                                            $mods = $cafeItem?->modifiers?->pluck('modifier_name')->filter()->implode(', ');
+                                        @endphp
+                                        <span class="lz-item-name">{{ $cafeItem?->item_name ?? '-' }}</span>
+                                        @if($cafeItem?->variant_name || $mods)
+                                            <span class="lz-item-sub">{{ trim(($cafeItem?->variant_name ? $cafeItem->variant_name . ' • ' : '') . ($mods ?: '')) }}</span>
+                                        @endif
                                     @elseif($saleItem->item_type === 'user_package')
                                         @php
                                             $userPackage = $saleItem->itemable;

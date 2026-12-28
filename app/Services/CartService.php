@@ -263,9 +263,10 @@ class CartService
             throw new RuntimeException('Product not available in this branch');
         }
 
-        if ($productBranch->stock_quantity < $quantity) {
+        $available = app(BranchInventoryService::class)->available((int) $product->id, $branchId);
+        if ($available < (float) $quantity) {
             throw new RuntimeException(
-                "Insufficient stock. Available: {$productBranch->stock_quantity}, Requested: {$quantity}"
+                "Insufficient stock. Available: {$available}, Requested: {$quantity}"
             );
         }
     }

@@ -18,12 +18,19 @@ class ProductBranch extends Model
     protected $fillable = [
         'product_id',
         'branch_id',
-        'stock_quantity'
+        'stock_quantity',
+        'reserved_quantity',
     ];
 
     protected $casts = [
-        'stock_quantity' => 'integer',
+        'stock_quantity' => 'decimal:3',
+        'reserved_quantity' => 'decimal:3',
     ];
+
+    public function availableQuantity(): float
+    {
+        return max(0, (float) $this->stock_quantity - (float) ($this->reserved_quantity ?? 0));
+    }
 
     public function product(): BelongsTo
     {

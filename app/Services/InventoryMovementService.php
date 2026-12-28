@@ -13,14 +13,14 @@ class InventoryMovementService
     public function record(
         int $productId,
         ?int $branchId,
-        int $quantity,
+        float|int $quantity,
         string $type,
         ?Model $reference = null,
         ?int $skuId = null,
         ?string $notes = null,
         bool $isMainStock = false
     ): ?InventoryMovement {
-        if ($quantity === 0) {
+        if ((float) $quantity === 0.0) {
             return null;
         }
 

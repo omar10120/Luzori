@@ -96,7 +96,7 @@ class StockIssueService
             $totalCost = 0.0;
 
             foreach ($issue->items as $item) {
-                $qty = (int) $item->quantity;
+                $qty = \App\Support\CafeQuantity::of($item->quantity);
                 if ($qty <= 0) {
                     throw new RuntimeException(__('field.stock_issue_invalid_quantity'));
                 }
@@ -144,27 +144,13 @@ class StockIssueService
                     );
                 } else {
                     $branchId = (int) $issue->branch_id;
-                    $productBranch = ProductBranch::query()
-                        ->where('product_id', $product->id)
-                        ->where('branch_id', $branchId)
-                        ->lockForUpdate()
-                        ->first();
-
-                    if (!$productBranch || (int) $productBranch->stock_quantity < $qty) {
-                        throw new RuntimeException(__('field.insufficient_available_stock'));
-                    }
-
-                    $productBranch->decrement('stock_quantity', $qty);
-
-                    app(InventoryMovementService::class)->record(
+                    app(BranchInventoryService::class)->deductOnHand(
                         (int) $product->id,
                         $branchId,
-                        -$qty,
+                        $qty,
                         $movementType,
                         $issue,
-                        $skuId ? (int) $skuId : null,
-                        $notes,
-                        false
+                        $notes
                     );
                 }
             }
@@ -200,7 +186,7 @@ class StockIssueService
                 : InventoryMovement::TYPE_CONSUMPTION;
 
             foreach ($issue->items as $item) {
-                $qty = (int) $item->quantity;
+                $qty = \App\Support\CafeQuantity::of($item->quantity);
                 if ($qty <= 0) {
                     continue;
                 }
@@ -238,21 +224,7 @@ class StockIssueService
                     );
                 } else {
                     $branchId = (int) $issue->branch_id;
-                    $productBranch = ProductBranch::withTrashed()->firstOrCreate(
-                        [
-                            'product_id' => $product->id,
-                            'branch_id' => $branchId,
-                        ],
-                        ['stock_quantity' => 0]
-                    );
-                    if ($productBranch->trashed()) {
-                        $productBranch->restore();
-                    }
-                    $productBranch = ProductBranch::query()
-                        ->whereKey($productBranch->id)
-                        ->lockForUpdate()
-                        ->first();
-                    $productBranch->increment('stock_quantity', $qty);
+                    app(BranchInventoryService::class)->addOnHand((int) $product->id, $branchId, $qty);
 
                     app(InventoryMovementService::class)->record(
                         (int) $product->id,
@@ -284,7 +256,7 @@ class StockIssueService
         });
     }
 
-    public function availableQty(string $sourceType, ?int $branchId, int $productId): int
+    public function availableQty(string $sourceType, ?int $branchId, int $productId): float
     {
         $product = Product::query()->with('primarySku')->find($productId);
         if (!$product) {
@@ -296,17 +268,14 @@ class StockIssueService
             $query = MainStock::query()->where('product_id', $productId);
             $skuId === null ? $query->whereNull('sku_id') : $query->where('sku_id', $skuId);
             $stock = $query->first() ?: MainStock::query()->where('product_id', $productId)->first();
-            return $stock ? (int) $stock->available_quantity : 0;
+            return $stock ? (float) $stock->available_quantity : 0.0;
         }
 
         if (!$branchId) {
-            return 0;
+            return 0.0;
         }
 
-        return (int) ProductBranch::query()
-            ->where('product_id', $productId)
-            ->where('branch_id', $branchId)
-            ->value('stock_quantity');
+        return app(BranchInventoryService::class)->available($productId, $branchId);
     }
 
     public function deleteDraft(StockIssue $issue): void
@@ -362,7 +331,7 @@ class StockIssueService
         $totalCost = 0.0;
         foreach ($itemsInput as $item) {
             $productId = (int) ($item['product_id'] ?? 0);
-            $qty = (int) ($item['quantity'] ?? 0);
+            $qty = \App\Support\CafeQuantity::of($item['quantity'] ?? 0);
             if ($productId <= 0 || $qty <= 0) {
                 throw new RuntimeException(__('field.stock_issue_invalid_quantity'));
             }
