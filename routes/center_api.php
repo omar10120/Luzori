@@ -56,7 +56,7 @@ Route::middleware('OptionalAuth:sanctum')->group(function () {
     Route::get('centers', [CenterController::class, 'index']);
     Route::get('centers/detial', [CenterController::class, 'filter']);
     Route::get('centers/{id}', [CenterController::class, 'show']);
-    Route::get('centers/{id}/workers', [CenterController::class, 'workers']);
+    Route::get('centers/{id}/workers', [CenterController::class, 'workers'])->middleware('module:workers');
     Route::get('centers/{id}/products', [CenterController::class, 'products']);
     Route::get('centers/{id}/products/{productId}', [CenterController::class, 'product']);
 
@@ -186,7 +186,7 @@ Route::group(['middleware' => 'auth:center_api'], function () {
         });
     });
 
-    Route::group(['prefix' => 'services'], function () {
+    Route::group(['prefix' => 'services', 'middleware' => 'module:services'], function () {
         Route::controller(ServiceController::class)->group(function () {
             Route::get('all', 'all')->can('VIEW_SERVICES');
             Route::get('find', 'find')->can('VIEW_SERVICES');
@@ -196,14 +196,14 @@ Route::group(['middleware' => 'auth:center_api'], function () {
         });
     });
 
-    Route::group(['prefix' => 'weeks_days'], function () {
+    Route::group(['prefix' => 'weeks_days', 'middleware' => 'module:weekdays'], function () {
         Route::controller(WeekDayController::class)->group(function () {
             Route::get('all', 'all')->can('VIEW_WEEKSDAYS');
             Route::post('edit', 'edit')->can('VIEW_WEEKSDAYS');
         });
     });
 
-    Route::group(['prefix' => 'shifts'], function () {
+    Route::group(['prefix' => 'shifts', 'middleware' => 'module:shifts'], function () {
         Route::controller(ShiftController::class)->group(function () {
             Route::get('all', 'all')->can('VIEW_SHIFTS');
             Route::get('find', 'find')->can('VIEW_SHIFTS');
@@ -213,7 +213,7 @@ Route::group(['middleware' => 'auth:center_api'], function () {
         });
     });
 
-    Route::group(['prefix' => 'workers'], function () {
+    Route::group(['prefix' => 'workers', 'middleware' => 'module:workers'], function () {
         Route::controller(WorkerController::class)->group(function () {
             Route::get('all', 'all')->can('VIEW_WORKERS');
             Route::get('find', 'find')->can('VIEW_WORKERS');
@@ -223,7 +223,7 @@ Route::group(['middleware' => 'auth:center_api'], function () {
         });
     });
 
-    Route::group(['prefix' => 'memberships'], function () {
+    Route::group(['prefix' => 'memberships', 'middleware' => 'module:memberships'], function () {
         Route::controller(MembershipController::class)->group(function () {
             Route::get('all', 'all')->can('VIEW_MEMBERSHIPS');
             Route::get('find', 'find')->can('VIEW_MEMBERSHIPS');
@@ -261,7 +261,7 @@ Route::group(['middleware' => 'auth:center_api'], function () {
         });
     });
 
-    Route::group(['prefix' => 'packages'], function () {
+    Route::group(['prefix' => 'packages', 'middleware' => 'module:packages'], function () {
         Route::controller(PackageController::class)->group(function () {
             Route::get('all', 'all')->can('VIEW_PACKAGES');
             Route::get('find', 'find')->can('VIEW_PACKAGES');
@@ -270,7 +270,7 @@ Route::group(['middleware' => 'auth:center_api'], function () {
             Route::delete('delete', 'delete')->can('DELETE_PACKAGES');
         });
     });
-     Route::group(['prefix' => 'users-packages'], function () {
+     Route::group(['prefix' => 'users-packages', 'middleware' => 'module:packages'], function () {
         Route::controller(UserPackageController::class)->group(function () {
             Route::get('all', 'all')->can('VIEW_USERS_PACKAGES');
             Route::get('find', 'find')->can('VIEW_USERS_PACKAGES');
@@ -282,7 +282,7 @@ Route::group(['middleware' => 'auth:center_api'], function () {
     
 
 
-    Route::group(['prefix' => 'bookings'], function () {
+    Route::group(['prefix' => 'bookings', 'middleware' => 'module:bookings'], function () {
         Route::controller(BookingController::class)->group(function () {
             Route::get('all', 'all')->can('VIEW_BOOKINGS');
             Route::get('check', 'check')->can('CREATE_BOOKINGS');
@@ -292,7 +292,7 @@ Route::group(['middleware' => 'auth:center_api'], function () {
         });
     });
 
-    Route::group(['prefix' => 'booking_with_tips'], function () {
+    Route::group(['prefix' => 'booking_with_tips', 'middleware' => 'module:bookings'], function () {
         Route::controller(BookingWithTipsController::class)->group(function () {
             Route::get('all', 'all')->can('VIEW_BOOKING_WITH_TIPS');
             Route::post('add', 'add')->can('CREATE_BOOKING_WITH_TIPS');
@@ -321,20 +321,20 @@ Route::group(['middleware' => 'auth:center_api'], function () {
         Route::controller(SalesReportController::class)->group(function () {
             Route::get('sales-report', 'sales')->can('VIEW_SALES_REPORTS');
         });
-        Route::controller(StaffReportController::class)->group(function () {
+        Route::controller(StaffReportController::class)->middleware('module:staff_reports')->group(function () {
             Route::get('staff-report', 'staff')->can('VIEW_STAFF_REPORTS');
         });
-        Route::controller(CommissionReportController::class)->group(function () {
+        Route::controller(CommissionReportController::class)->middleware('module:commissions')->group(function () {
             Route::get('commission-report', 'commissions')->can('VIEW_COMMISSION_REPORTS');;
         });
-        Route::controller(TipsReportController::class)->group(function () {
+        Route::controller(TipsReportController::class)->middleware('module:tips')->group(function () {
             Route::get('get-workers-by-branch', 'getWorkersByBranch')->can('VIEW_TIPS_REPORTS');
             Route::get('tips-report', 'tips')->can('VIEW_TIPS_REPORTS');
             Route::get('print-invoice', 'printInvoice')->can('VIEW_TIPS_REPORTS');
         });
     });
 
-    Route::group(['prefix' => 'categories'], function () {
+    Route::group(['prefix' => 'categories', 'middleware' => 'module:service_categories'], function () {
         Route::controller(CategoryServiceController::class)->group(function () {
             Route::get('all', 'all')->can('VIEW_CATEGORIES');
             Route::post('add', 'add')->can('CREATE_CATEGORIES');

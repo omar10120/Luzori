@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Spatie\Permission\PermissionRegistrar;
 
 class CenterService
 {
@@ -992,6 +993,7 @@ class CenterService
         try {
             $request['database']    = $request['domain'];
             $request['expire_date'] = now()->addDays(15);
+            $request['business_type'] = $this->normalizeBusinessType($request['business_type'] ?? null, true);
             $center = Center::create($request);
 
             if (isset($request['image'])) {
@@ -1077,6 +1079,8 @@ class CenterService
             DB::reconnect('tenant');
             DB::reconnect('mysql');
 
+            $this->resetPermissionCache();
+
             // 1. Run Migrations
             $migrateExit = Artisan::call('migrate', [
                 '--path'     => 'database/migrations/centers',
@@ -1097,6 +1101,8 @@ class CenterService
                 throw new \Exception("Migrations ran but no tables were found in the tenant database.");
             }
             
+            $this->resetPermissionCache();
+
             // 2. Run Seeders
             $seeders = [
                 'WeekDaySeeder',
@@ -1175,7 +1181,13 @@ class CenterService
             Config::set('database.connections.mysql.database', $originalDb);
             DB::purge('mysql');
             DB::reconnect('mysql');
+            $this->resetPermissionCache();
         }
+    }
+
+    private function resetPermissionCache(): void
+    {
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 
     public function edit($request)
@@ -1224,6 +1236,10 @@ class CenterService
             }
 
             $oldEmail = $center->email;
+            $this->guardBusinessTypeChange($center, $request['business_type'] ?? $center->business_type);
+            if (array_key_exists('business_type', $request)) {
+                $request['business_type'] = $this->normalizeBusinessType($request['business_type'], false, $center->business_type);
+            }
             $center->update($request);
             
             if (isset($request['role'])) {
@@ -1265,6 +1281,69 @@ class CenterService
 
 
    
+
+    private function normalizeBusinessType(?string $type, bool $creating, ?string $currentType = null): string
+    {
+        $type = $type ?: config('business_profiles.default', 'salon');
+        $known = config('business_profiles.types', ['salon']);
+
+        if (!in_array($type, $known, true)) {
+            throw new Exception(__('field.unsupported_business_type'));
+        }
+
+        $selectable = config('business_profiles.selectable', ['salon']);
+        if ($creating && !in_array($type, $selectable, true)) {
+            throw new Exception(__('field.unsupported_business_type'));
+        }
+
+        if (!$creating && $type !== $currentType && !in_array($type, $selectable, true)) {
+            throw new Exception(__('field.unsupported_business_type'));
+        }
+
+        return $type;
+    }
+
+    private function guardBusinessTypeChange(Center $center, ?string $newType): void
+    {
+        $newType = $newType ?: ($center->business_type ?: 'salon');
+        $current = $center->business_type ?: 'salon';
+
+        if ($newType === $current) {
+            return;
+        }
+
+        if ($this->centerHasOperationalTransactions($center)) {
+            throw new Exception(__('field.business_type_locked'));
+        }
+    }
+
+    private function centerHasOperationalTransactions(Center $center): bool
+    {
+        if (!$center->is_setup || empty($center->database)) {
+            return false;
+        }
+
+        $originalDb = Config::get('database.connections.mysql.database');
+
+        try {
+            Config::set('database.connections.mysql.database', $center->database);
+            DB::purge('mysql');
+            DB::reconnect('mysql');
+
+            foreach (['sales', 'bookings', 'buy_products'] as $table) {
+                if (\Illuminate\Support\Facades\Schema::hasTable($table)
+                    && DB::table($table)->exists()) {
+                    return true;
+                }
+            }
+
+            return false;
+        } finally {
+            Config::set('database.connections.mysql.database', $originalDb);
+            DB::purge('mysql');
+            DB::reconnect('mysql');
+        }
+    }
 
     private function seedDefaultBranchTranslations(Center $center): void
     {

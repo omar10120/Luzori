@@ -35,6 +35,7 @@ class Center extends Authenticatable implements HasMedia
         'phone',
         'password',
         'currency',
+        'business_type',
         'status',
         'support_chat_enabled',
         'support_tickets_enabled',

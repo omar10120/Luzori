@@ -17,6 +17,13 @@ class HomeController extends Controller
         $servicesCount = Service::query()->count();
         $usersCount = User::query()->count();
         $centersCount = Center::query()->count();
+        $centersByType = collect();
+        if (\Illuminate\Support\Facades\Schema::connection('central')->hasColumn('centers', 'business_type')) {
+            $centersByType = Center::query()
+                ->selectRaw("COALESCE(business_type, 'salon') as business_type, COUNT(*) as total")
+                ->groupBy('business_type')
+                ->pluck('total', 'business_type');
+        }
 
         $months = [];
         $usersTrend = [];
@@ -42,6 +49,7 @@ class HomeController extends Controller
             'servicesCount' => $servicesCount,
             'usersCount' => $usersCount,
             'centersCount' => $centersCount,
+            'centersByType' => $centersByType,
             'chartMonths' => $months,
             'usersTrend' => $usersTrend,
             'centersTrend' => $centersTrend,

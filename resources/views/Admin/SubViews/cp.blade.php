@@ -260,6 +260,22 @@
                         </div>
                     </div>
                 </div>
+                @if (!empty($centersByType))
+                    <div class="row g-3 mt-1">
+                        @foreach (config('business_profiles.types', []) as $type)
+                            <div class="col-6 col-md-3">
+                                <div class="card lz-stat-card is-centers">
+                                    <div class="lz-stat-body">
+                                        <div>
+                                            <p class="lz-stat-label">{{ __('field.business_type_' . $type) }}</p>
+                                            <p class="lz-stat-value">{{ number_format((int) ($centersByType[$type] ?? 0)) }}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
             </div>
         </div>
 

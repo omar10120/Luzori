@@ -152,6 +152,31 @@
                         <div class="row">
                             <div class="col-md-4">
                                 <div class="mb-1">
+                                    <label class="form-label">{{ __('field.business_type') }}</label>
+                                    @php
+                                        $selectableTypes = config('business_profiles.selectable', ['salon']);
+                                        $currentType = $item?->business_type ?? 'salon';
+                                        $typeLocked = false;
+                                    @endphp
+                                    <select class="select2 form-control" name="business_type" required>
+                                        @foreach (config('business_profiles.types', ['salon']) as $type)
+                                            @php
+                                                $canSelect = in_array($type, $selectableTypes, true) || $type === $currentType;
+                                            @endphp
+                                            @if ($canSelect)
+                                                <option value="{{ $type }}" @selected($currentType === $type)>
+                                                    {{ __('field.business_type_' . $type) }}
+                                                    @if (!in_array($type, $selectableTypes, true))
+                                                        ({{ __('field.unsupported_business_type') }})
+                                                    @endif
+                                                </option>
+                                            @endif
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-1">
                                     <label class="form-label">{{ __('field.status') }}</label>
                                     <select class="select2 form-control" name="status" id="status_select">
                                         <option value="pending" {{ $item && $item->status == 'pending' ? 'selected' : '' }}>Pending</option>

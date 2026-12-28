@@ -700,6 +700,16 @@ return [
     'suggested_duration'             => 'Suggested duration',
     'minutes'                        => 'minutes',
     'from_calendar'                  => 'From calendar',
-    'only_super_admin_can_change'    => 'only super admin can change'
+    'only_super_admin_can_change'    => 'only super admin can change',
+    'business_type'                  => 'Business Type',
+    'business_profile'               => 'Business Profile',
+    'business_type_salon'            => 'Salon',
+    'business_type_coffee_shop'      => 'Coffee Shop',
+    'business_type_restaurant'       => 'Restaurant',
+    'business_type_retail'           => 'Retail',
+    'module_not_available'           => 'Module Not Available',
+    'unsupported_business_type'      => 'Unsupported Business Type',
+    'business_type_locked'           => 'Business type cannot be changed after operational transactions exist.',
+    'all_business_types'             => 'All business types',
 
 ];

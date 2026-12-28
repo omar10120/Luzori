@@ -99,6 +99,7 @@ class CenterController extends Controller
         $data = $request->validated();
         $data['role'] = 'Super Admin';
         $data['status'] = 'approve';
+        $data['business_type'] = $data['business_type'] ?? 'salon';
 
         $center = $centerService->add($data);
 

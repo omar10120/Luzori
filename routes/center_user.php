@@ -174,7 +174,7 @@ Route::group(['middleware' => ['auth_center_user:center_user', 'trusted_device']
         });
     });
 
-    Route::group(['prefix' => 'categories', 'as' => 'categories.'], function () {
+    Route::group(['prefix' => 'categories', 'as' => 'categories.', 'middleware' => 'module:service_categories'], function () {
         Route::controller(CategoryServiceController::class)->group(function () {
             Route::get('index', 'index')->name('index');
             Route::get('create', 'create')->name('create');
@@ -191,14 +191,14 @@ Route::group(['middleware' => ['auth_center_user:center_user', 'trusted_device']
         });
     });
 
-    Route::group(['prefix' => 'weeksdays', 'as' => 'weeksdays.'], function () {
+    Route::group(['prefix' => 'weeksdays', 'as' => 'weeksdays.', 'middleware' => 'module:weekdays'], function () {
         Route::controller(WeekDayController::class)->group(function () {
             Route::get('index', 'index')->name('index');
             Route::post('change-status', 'changeStatus')->name('changeStatus');
         });
     });
 
-    Route::group(['prefix' => 'shifts', 'as' => 'shifts.'], function () {
+    Route::group(['prefix' => 'shifts', 'as' => 'shifts.', 'middleware' => 'module:shifts'], function () {
         Route::controller(ShiftController::class)->group(function () {
             Route::get('index', 'index')->name('index');
             Route::get('create', 'create')->name('create');
@@ -206,7 +206,7 @@ Route::group(['middleware' => ['auth_center_user:center_user', 'trusted_device']
         });
     });
 
-    Route::group(['prefix' => 'services', 'as' => 'services.'], function () {
+    Route::group(['prefix' => 'services', 'as' => 'services.', 'middleware' => 'module:services'], function () {
         Route::controller(ServiceController::class)->group(function () {
             Route::get('index', 'index')->name('index');
             Route::get('create', 'create')->name('create');
@@ -215,7 +215,7 @@ Route::group(['middleware' => ['auth_center_user:center_user', 'trusted_device']
         });
     });
 
-    Route::group(['prefix' => 'workers', 'as' => 'workers.'], function () {
+    Route::group(['prefix' => 'workers', 'as' => 'workers.', 'middleware' => 'module:workers'], function () {
         Route::controller(WorkerController::class)->group(function () {
             Route::get('index', 'index')->name('index');
             Route::get('create', 'create')->name('create');
@@ -226,14 +226,14 @@ Route::group(['middleware' => ['auth_center_user:center_user', 'trusted_device']
         });
     });
 
-    Route::group(['prefix' => 'vacations', 'as' => 'vacations.'], function () {
+    Route::group(['prefix' => 'vacations', 'as' => 'vacations.', 'middleware' => 'module:workers'], function () {
         Route::controller(VacationController::class)->group(function () {
             Route::get('create', 'create')->name('create');
             Route::post('updateOrCreate', 'updateOrCreate')->name('updateOrCreate');
         });
     });
 
-    Route::group(['prefix' => 'memberships', 'as' => 'memberships.'], function () {
+    Route::group(['prefix' => 'memberships', 'as' => 'memberships.', 'middleware' => 'module:memberships'], function () {
         Route::controller(MembershipController::class)->group(function () {
             Route::get('index', 'index')->name('index');
             Route::get('create', 'create')->name('create');
@@ -267,7 +267,7 @@ Route::group(['middleware' => ['auth_center_user:center_user', 'trusted_device']
         });
     });
 
-    Route::group(['prefix' => 'packages', 'as' => 'packages.'], function () {
+    Route::group(['prefix' => 'packages', 'as' => 'packages.', 'middleware' => 'module:packages'], function () {
         Route::controller(PackageController::class)->group(function () {
             Route::get('index', 'index')->name('index');
             Route::get('create', 'create')->name('create');
@@ -275,7 +275,7 @@ Route::group(['middleware' => ['auth_center_user:center_user', 'trusted_device']
         });
     });
 
-    Route::group(['prefix' => 'users_packages', 'as' => 'users_packages.'], function () {
+    Route::group(['prefix' => 'users_packages', 'as' => 'users_packages.', 'middleware' => 'module:packages'], function () {
         Route::controller(UserPackageController::class)->group(function () {
             Route::get('index', 'index')->name('index');
             Route::get('create', 'create')->name('create');
@@ -377,7 +377,7 @@ Route::group(['middleware' => ['auth_center_user:center_user', 'trusted_device']
         });
     });
 
-    Route::group(['prefix' => 'bookings', 'as' => 'bookings.'], function () {
+    Route::group(['prefix' => 'bookings', 'as' => 'bookings.', 'middleware' => 'module:bookings'], function () {
         Route::controller(BookingController::class)->group(function () {
             Route::get('index', 'index')->name('index');
             Route::get('create', 'create')->name('create');
@@ -389,7 +389,7 @@ Route::group(['middleware' => ['auth_center_user:center_user', 'trusted_device']
         });
     });
 
-    Route::group(['prefix' => 'booking_with_tips', 'as' => 'booking_with_tips.'], function () {
+    Route::group(['prefix' => 'booking_with_tips', 'as' => 'booking_with_tips.', 'middleware' => 'module:bookings'], function () {
         Route::controller(BookingWithTipsController::class)->group(function () {
             Route::get('index', 'index')->name('index');
             Route::get('create', 'create')->name('create');
@@ -404,11 +404,11 @@ Route::group(['middleware' => ['auth_center_user:center_user', 'trusted_device']
             Route::get('index', 'index')->name('index');
             Route::match(['get', 'post'], 'cart', 'cart')->name('cart');
             Route::get('cart/wallets', 'cartWallets')->name('cart.wallets');
-            Route::get('cart/packages', 'cartPackages')->name('cart.packages');
+            Route::get('cart/packages', 'cartPackages')->middleware('module:packages')->name('cart.packages');
             Route::post('cart/notify-out-of-stock', 'notifyMainBranchOutOfStock')->name('cart.notify-out-of-stock');
             Route::get('search-customers', 'searchCustomers')->name('search-customers');
             Route::get('customer/{id}', 'getCustomer')->name('get-customer');
-            Route::post('add-service-to-cart', 'addServiceToCart')->name('add-service-to-cart');
+            Route::post('add-service-to-cart', 'addServiceToCart')->middleware('module:bookings')->name('add-service-to-cart');
             Route::post('add-product-to-cart', 'addProductToCart')->name('add-product-to-cart');
             Route::post('remove-from-cart', 'removeFromCart')->name('remove-from-cart');
             Route::get('payment', 'payment')->name('payment');
@@ -506,13 +506,13 @@ Route::group(['middleware' => ['auth_center_user:center_user', 'trusted_device']
         Route::controller(SalesReportController::class)->group(function () {
             Route::get('sales-report', 'sales')->name('sales-report');
         });
-        Route::controller(StaffReportController::class)->group(function () {
+        Route::controller(StaffReportController::class)->middleware('module:staff_reports')->group(function () {
             Route::get('staff-report', 'staff')->name('staff-report');
         });
-        Route::controller(CommissionReportController::class)->group(function () {
+        Route::controller(CommissionReportController::class)->middleware('module:commissions')->group(function () {
             Route::get('commission-report', 'commissions')->name('commission-report');
         });
-        Route::controller(TipsReportController::class)->group(function () {
+        Route::controller(TipsReportController::class)->middleware('module:tips')->group(function () {
             Route::get('tips-report', 'tips')->name('tips-report');
             Route::get('get-users-by-branch', 'getUsersByBranch')->name('get-users-by-branch');
         });
@@ -525,7 +525,7 @@ Route::group(['middleware' => ['auth_center_user:center_user', 'trusted_device']
             Route::get('branch-stock-report', 'branch_stock_report')->name('branch-stock-report');
             Route::get('stock-distribution-report', 'stock_distribution_report')->name('stock-distribution-report');
         });
-        Route::controller(BookingCalendarController::class)->group(function () {
+        Route::controller(BookingCalendarController::class)->middleware('module:booking_calendar')->group(function () {
             Route::get('bookings-calendar', 'index')->name('bookings-calendar');
             Route::get('bookings-calendar/workers', 'resources')->name('bookings-calendar.workers');
             Route::get('bookings-calendar/events', 'events')->name('bookings-calendar.events');

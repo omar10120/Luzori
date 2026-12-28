@@ -15,6 +15,7 @@ class CenterUserRoleSeeder extends Seeder
      */
     public function run()
     {
-        Role::create(['name' => 'Super Admin', 'guard_name' => 'center_api'])->syncPermissions(Permission::where('guard_name', 'center_api')->pluck('id')->toArray());
+        $role = Role::firstOrCreate(['name' => 'Super Admin', 'guard_name' => 'center_api']);
+        $role->syncPermissions(Permission::where('guard_name', 'center_api')->pluck('id')->toArray());
     }
 }

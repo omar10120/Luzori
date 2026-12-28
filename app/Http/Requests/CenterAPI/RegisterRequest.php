@@ -12,6 +12,13 @@ class RegisterRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if (!$this->filled('business_type')) {
+            $this->merge(['business_type' => 'salon']);
+        }
+    }
+
     public function rules(): array
     {
         return [
@@ -68,6 +75,12 @@ class RegisterRequest extends FormRequest
                 'nullable',
                 'string',
                 'max:10'
+            ],
+
+            'business_type' => [
+                'nullable',
+                'string',
+                'in:salon,coffee_shop',
             ],
 
             'bank_name' => [

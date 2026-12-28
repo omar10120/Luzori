@@ -39,6 +39,7 @@ return [
     'iban_ae_fixed' => 'Country code AE is always included; enter the rest of your IBAN here.',
 
     'label_currency' => 'Currency',
+    'label_business_type' => 'Business Type',
 
     'label_primary_images' => 'Primary images',
     'primary_images_hint' => '(optional · up to 4 · JPG, PNG, GIF · max 4MB each)',

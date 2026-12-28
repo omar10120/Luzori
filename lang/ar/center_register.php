@@ -37,6 +37,7 @@ return [
     'iban_ae_fixed' => 'رمز الدولة AE مضمّن تلقائياً؛ أدخل باقي رقم الآيبان هنا.',
 
     'label_currency' => 'العملة',
+    'label_business_type' => 'نوع النشاط',
 
     'label_primary_images' => 'صور رئيسية',
     'primary_images_hint' => '(اختياري · حتى 4 صور · JPG أو PNG أو GIF · بحد أقصى 4 ميجابايت لكل صورة)',
