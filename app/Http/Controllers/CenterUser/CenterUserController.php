@@ -95,8 +95,8 @@ class CenterUserController extends Controller
 
     public function updateOrCreate(CenterUserRequest $request, CenterUserService $centerUserService)
     {
-        $authUser = auth('center_user')->user();
-        $isOwnProfile = isset($request->id) && (int) $request->id === (int) $authUser->id;
+        $authUser      = auth('center_user')->user();
+        $isOwnProfile  = isset($request->id) && (int) $request->id === (int) $authUser->id;
 
         $responseCode = Response::HTTP_OK;
         if (!$isOwnProfile) {
@@ -108,6 +108,20 @@ class CenterUserController extends Controller
             }
             if (!$authUser->can($can, 'center_api')) {
                 return abort(403);
+            }
+        }
+
+        // 🔒 Only super admin can change the role of an existing user
+        if (isset($request->id)) {
+            $targetUser    = \App\Models\CenterUser::withTrashed()->find($request->id);
+            $currentRoleId = (int) ($targetUser?->roles()->first()?->id ?? 0);
+            $postedRoleId  = (int) $request->input('role', $currentRoleId);
+
+            if ((int) get_user_role() !== 1 && $postedRoleId !== $currentRoleId) {
+                return MyHelper::responseJSON(
+                    __('api.role_change_not_allowed') ?? 'Only super admin can change the role.',
+                    Response::HTTP_FORBIDDEN
+                );
             }
         }
 

@@ -37,10 +37,10 @@ class CenterUserService
                 $centerUser->addMedia($img)->toMediaCollection('PrimaryImage');
             }
         }
-        if (isset($request['role'])) {
-            // Get the role by ID to assign it properly
-            $role = \Spatie\Permission\Models\Role::findById($request['role'], 'center_api');
-            $centerUser->assignRole($role);
+        if (isset($request['role']) && (int) $request['role'] === 1 && (int) get_user_role() !== 1) {
+            throw new \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException(
+                __('api.role_change_not_allowed') ?? 'Only super admin can assign this role.'
+            );
         }
         DB::commit();
         return $centerUser;
@@ -95,9 +95,21 @@ class CenterUserService
             $this->syncMainCenterProfile($centerUser, $oldEmail, $request);
 
             if (isset($request['role'])) {
-                $centerUser->roles()->detach();
-                $role = \Spatie\Permission\Models\Role::findById($request['role'], 'center_api');
-                $centerUser->assignRole($role);
+                $currentRoleId  = (int) ($centerUser->roles()->first()?->id ?? 0);
+                $requestedRoleId = (int) $request['role'];
+            
+                // Only super admin may actually swap the role.
+                if ($requestedRoleId !== $currentRoleId && (int) get_user_role() !== 1) {
+                    throw new \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException(
+                        __('api.role_change_not_allowed') ?? 'Only super admin can change the role.'
+                    );
+                }
+            
+                if ($requestedRoleId !== $currentRoleId) {
+                    $centerUser->roles()->detach();
+                    $role = \Spatie\Permission\Models\Role::findById($request['role'], 'center_api');
+                    $centerUser->assignRole($role);
+                }
             }
 
             DB::commit();

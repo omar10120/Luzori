@@ -196,16 +196,25 @@
                     </div>
 
                     <div class="row">
+                                            @php
+                            $isSuperAdmin  = (int) get_user_role() === 1;
+                            $canChangeRole = !$item || $isSuperAdmin;
+                        @endphp
+
                         <div class="col-md-6 mb-3">
                             <label class="lz-field-label">{{ __('field.role') }} <span class="text-danger">*</span></label>
-                            <select {{ $item ? 'disabled' : '' }} class="select2 form-control" name="role" required>
+
+                            <select class="select2 form-control" name="role" required
+                                    {{ $canChangeRole ? '' : 'disabled' }}>
                                 @foreach ($roles as $role)
                                     <option
                                         {{ $item ? ($item->roles()?->first()?->name == $role->name ? 'selected' : null) : null }}
                                         value="{{ $role->id }}">{{ $role->name }}</option>
                                 @endforeach
                             </select>
-                            @if($item)
+
+                            @if($item && !$isSuperAdmin)
+                                {{-- Select is disabled → browser omits it; send the current role so the update is a no-op --}}
                                 <input type="hidden" name="role" value="{{ $item->roles()?->first()?->id }}">
                             @endif
                         </div>
